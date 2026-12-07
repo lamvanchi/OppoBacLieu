@@ -1,0 +1,802 @@
+// OPPO Shop KPI & Sales Analytics Dashboard Logic
+// Supports GitHub Pages static hosting, LocalStorage persistence of latest Excel upload, and dynamic Excel parsing.
+
+const STORAGE_KEY = 'oppo_shop_dashboard_latest_data_v1';
+let currentData = null;
+let charts = {};
+
+// Formatters
+const fmtNumber = (n) => new Intl.NumberFormat('vi-VN', { maximumFractionDigits: 1 }).format(n || 0);
+const fmtCurrency = (n) => new Intl.NumberFormat('vi-VN', { style: 'currency', currency: 'VND', maximumFractionDigits: 0 }).format(n || 0);
+const fmtPercent = (n) => `${((n || 0) * 100).toFixed(1)}%`;
+
+// Initialize App
+document.addEventListener('DOMContentLoaded', () => {
+  lucide.createIcons();
+  loadInitialData();
+  setupEventListeners();
+  renderAll();
+});
+
+function loadInitialData() {
+  try {
+    const saved = localStorage.getItem(STORAGE_KEY);
+    if (saved) {
+      const parsed = JSON.parse(saved);
+      if (parsed && parsed.categories && parsed.meta) {
+        currentData = parsed;
+        updateStorageBadge(true);
+        return;
+      }
+    }
+  } catch (e) {
+    console.warn('Không thể đọc LocalStorage, dùng dữ liệu mặc định:', e);
+  }
+  currentData = JSON.parse(JSON.stringify(window.DEFAULT_SHOP_DATA));
+  updateStorageBadge(false);
+}
+
+function updateStorageBadge(isLocalStorage) {
+  const badge = document.getElementById('storageBadge');
+  if (!badge) return;
+  if (isLocalStorage) {
+    badge.className = 'inline-flex items-center gap-1 px-2.5 py-0.5 rounded-md font-semibold bg-emerald-50 text-emerald-700 border border-emerald-200';
+    badge.innerHTML = '<i data-lucide="hard-drive" class="w-3.5 h-3.5"></i> Đã lưu bản upload gần nhất';
+  } else {
+    badge.className = 'inline-flex items-center gap-1 px-2.5 py-0.5 rounded-md font-semibold bg-blue-50 text-blue-700 border border-blue-200';
+    badge.innerHTML = '<i data-lucide="database" class="w-3.5 h-3.5"></i> Dữ liệu mặc định (GitHub)';
+  }
+  lucide.createIcons();
+}
+
+function showToast(message, type = 'success') {
+  const container = document.getElementById('toastContainer');
+  const toast = document.createElement('div');
+  const bg = type === 'success' ? 'bg-emerald-700 text-white' : type === 'error' ? 'bg-rose-600 text-white' : 'bg-slate-800 text-white';
+  toast.className = `${bg} px-4 py-3 rounded-xl shadow-lg text-xs sm:text-sm font-medium flex items-center gap-2 animate-fade-in max-w-sm`;
+  toast.innerHTML = `<span>${message}</span>`;
+  container.appendChild(toast);
+  setTimeout(() => {
+    toast.style.opacity = '0';
+    toast.style.transition = 'opacity 0.3s ease';
+    setTimeout(() => toast.remove(), 300);
+  }, 4000);
+}
+
+function setupEventListeners() {
+  // Tab switching
+  document.querySelectorAll('.tab-btn').forEach(btn => {
+    btn.addEventListener('click', () => {
+      document.querySelectorAll('.tab-btn').forEach(b => {
+        b.classList.remove('active', 'border-emerald-600', 'text-emerald-700', 'font-semibold');
+        b.classList.add('border-transparent', 'text-slate-500', 'font-medium');
+      });
+      btn.classList.add('active', 'border-emerald-600', 'text-emerald-700', 'font-semibold');
+      btn.classList.remove('border-transparent', 'text-slate-500', 'font-medium');
+
+      const tabId = btn.getAttribute('data-tab');
+      document.querySelectorAll('.tab-content').forEach(sec => sec.classList.add('hidden'));
+      document.getElementById(`tab-${tabId}`).classList.remove('hidden');
+    });
+  });
+
+  // Drag and drop across window
+  const overlay = document.getElementById('dropZoneOverlay');
+  let dragCounter = 0;
+  window.addEventListener('dragenter', (e) => {
+    e.preventDefault();
+    dragCounter++;
+    overlay.classList.remove('hidden');
+    overlay.classList.add('flex');
+  });
+  window.addEventListener('dragleave', (e) => {
+    e.preventDefault();
+    dragCounter--;
+    if (dragCounter <= 0) {
+      overlay.classList.add('hidden');
+      overlay.classList.remove('flex');
+    }
+  });
+  window.addEventListener('dragover', (e) => e.preventDefault());
+  window.addEventListener('drop', (e) => {
+    e.preventDefault();
+    dragCounter = 0;
+    overlay.classList.add('hidden');
+    overlay.classList.remove('flex');
+    if (e.dataTransfer.files && e.dataTransfer.files[0]) {
+      handleExcelFile(e.dataTransfer.files[0]);
+    }
+  });
+
+  // Reset to default data
+  document.getElementById('resetStorageBtn').addEventListener('click', () => {
+    localStorage.removeItem(STORAGE_KEY);
+    currentData = JSON.parse(JSON.stringify(window.DEFAULT_SHOP_DATA));
+    updateStorageBadge(false);
+    renderAll();
+    if (window.oppoDashboardSync) window.oppoDashboardSync.queueSave();
+    showToast('Đã khôi phục về dữ liệu mặc định ban đầu.');
+  });
+
+
+  // Transaction filters
+  document.getElementById('txSourceFilter').addEventListener('change', renderTransactionsTable);
+  document.getElementById('txTypeFilter').addEventListener('change', renderTransactionsTable);
+  document.getElementById('txSearchInput').addEventListener('input', renderTransactionsTable);
+}
+
+// Parse Uploaded Excel File using SheetJS
+function handleExcelFile(file) {
+  showToast('Dashboard hiện nhận dữ liệu qua 2 file riêng biệt: Center SO và GCSM SO. Vui lòng dùng đúng ô upload để tránh ghi đè chéo dữ liệu.', 'info');
+  return;
+  const reader = new FileReader();
+  reader.onload = (e) => {
+    try {
+      const data = new Uint8Array(e.target.result);
+      const workbook = XLSX.read(data, { type: 'array', cellDates: true });
+      const parsedData = parseWorkbookToDashboardData(workbook, file.name);
+
+      currentData = parsedData;
+      try {
+        localStorage.setItem(STORAGE_KEY, JSON.stringify(currentData));
+        updateStorageBadge(true);
+      } catch (storageErr) {
+        showToast('Dữ liệu quá lớn nên chỉ hiển thị tạm thời (không lưu được vào LocalStorage).', 'info');
+      }
+
+      renderAll();
+      showToast(`Đã cập nhật & lưu trữ dữ liệu từ file: ${file.name}`);
+    } catch (err) {
+      console.error(err);
+      showToast('Lỗi đọc file Excel! Vui lòng kiểm tra đúng định dạng báo cáo Tổng Hợp Sale.', 'error');
+    }
+  };
+  reader.readAsArrayBuffer(file);
+}
+
+function parseWorkbookToDashboardData(wb, fileName) {
+  const num = (v) => {
+    if (v === null || v === undefined || v === '' || typeof v === 'boolean') return 0;
+    if (typeof v === 'number') return isNaN(v) ? 0 : v;
+    const cleaned = String(v).replace(/,/g, '').trim();
+    const parsed = parseFloat(cleaned);
+    return isNaN(parsed) ? 0 : parsed;
+  };
+  const str = (v) => (v === null || v === undefined) ? '' : String(v).trim();
+  const fmtDate = (v) => {
+    if (!v) return '';
+    if (v instanceof Date && !isNaN(v)) {
+      const yyyy = v.getFullYear();
+      const mm = String(v.getMonth() + 1).padStart(2, '0');
+      const dd = String(v.getDate()).padStart(2, '0');
+      const hh = String(v.getHours()).padStart(2, '0');
+      const mi = String(v.getMinutes()).padStart(2, '0');
+      return `${yyyy}-${mm}-${dd} ${hh}:${mi}`;
+    }
+    return String(v).slice(0, 19);
+  };
+
+  // 1. Parse 'Tổng hợp' sheet
+  const thSheetName = wb.SheetNames.find(n => n.toLowerCase().includes('tổng hợp') || n.toLowerCase().includes('tong hop')) || wb.SheetNames[0];
+  const wsTh = wb.Sheets[thSheetName];
+  const thRows = XLSX.utils.sheet_to_json(wsTh, { header: 1, defval: null });
+
+  const row3 = thRows[2] || [];
+  const shopName = str(row3[0]) || 'OPPO Experience & Service Store';
+
+  const categories = [
+    { key: 'TOTAL', name: 'Tổng Điểm', target: num(row3[1]), actual: num(row3[2]) },
+    { key: 'PHONE', name: 'Phone', target: num(row3[4]), actual: num(row3[5]) },
+    { key: 'TAI NGHE', name: 'Tai Nghe', target: num(row3[7]), actual: num(row3[8]) },
+    { key: 'PAD', name: 'Pad', target: num(row3[10]), actual: num(row3[11]) },
+    { key: 'ỐP LƯNG', name: 'Ốp Lưng', target: num(row3[13]), actual: num(row3[14]) },
+    { key: 'OPPO CARE', name: 'OPPO Care', target: num(row3[16]), actual: num(row3[17]) },
+    { key: 'MDCL', name: 'MDCL (Miếng dán)', target: num(row3[19]), actual: num(row3[20]) },
+    { key: 'SẠC DỰ PHÒNG', name: 'Sạc Dự Phòng', target: num(row3[22]), actual: num(row3[23]) },
+    { key: 'WATCH', name: 'Watch', target: num(row3[26]), actual: num(row3[27]) },
+  ];
+  const a7ProCount = num(row3[25]);
+
+  // Personal productivity (rows 11-16 in 0-indexed)
+  const productivity = [];
+  for (let r = 11; r <= 16; r++) {
+    const rData = thRows[r] || [];
+    if (rData[3]) {
+      productivity.push({
+        region: str(rData[1]),
+        code: str(rData[2]),
+        name: str(rData[3]),
+        find_gap: num(rData[4]),
+        may_thang: num(rData[5]),
+        sua_chua: num(rData[6]),
+        dich_vu_cong_them: num(rData[7]),
+        so_find_n: num(rData[8]),
+        so_thuong: num(rData[9]),
+        volume: num(rData[10])
+      });
+    }
+  }
+
+  // KL-DL (row 18 in 0-indexed)
+  const r19 = thRows[18] || [];
+  const klDl = {
+    khach_le: num(r19[1]),
+    pct_khach_le: num(r19[2]),
+    dl_ka: num(r19[3]),
+    pct_dl_ka: num(r19[4]),
+    md_cr: num(r19[5]),
+    md_so: num(r19[6]),
+    mdcl_so: num(r19[7]),
+    ty_le_md: num(r19[8])
+  };
+
+  // TAT KPI (row 23 in 0-indexed)
+  const r24 = thRows[23] || [];
+  const tatKpi = {
+    tat_ks: num(r24[1]),
+    bonus_ks: num(r24[2]),
+    tat_gcsm: num(r24[3]),
+    bonus_gcsm: num(r24[4]),
+    squid_game_tat: num(r24[5])
+  };
+
+  // KPI Report table (rows 31-36 in 0-indexed)
+  const kpiReport = [];
+  for (let r = 31; r <= 36; r++) {
+    const rData = thRows[r] || [];
+    if (rData[1]) {
+      kpiReport.push({
+        name: str(rData[1]).split('/')[0].trim(),
+        full_name: str(rData[1]),
+        today: num(rData[2]),
+        accumulated: num(rData[3]),
+        target: num(rData[4]),
+        rate: num(rData[5]),
+        status: str(rData[6]).split('/')[0].trim()
+      });
+    }
+  }
+
+  // 2. Parse 'GCSM SO'
+  const gcsmRecords = [];
+  const gcsmSheetName = wb.SheetNames.find(n => n.toLowerCase().includes('gcsm'));
+  if (gcsmSheetName) {
+    const gcsmRows = XLSX.utils.sheet_to_json(wb.Sheets[gcsmSheetName], { defval: null });
+    gcsmRows.forEach(row => {
+      if (!row['Sales order No.']) return;
+      const tStr = fmtDate(row['Sales time'] || row['Created on']);
+      const creatorRaw = str(row['Created by']);
+      const creator = creatorRaw.split('（')[0].split('(')[0].trim();
+      gcsmRecords.push({
+        order_no: str(row['Sales order No.']),
+        shop: str(row['Name of service center']),
+        status: str(row['Order status']),
+        creator: creator,
+        time: tStr,
+        date: tStr.slice(0, 10),
+        payment: str(row['Payment method']) || 'Khác',
+        paid_amount: num(row['Paid amount (receivable after deduction)']),
+        retail_price: num(row['Retail price']),
+        product: str(row['Sales Product Name']),
+        qty: num(row['Quantity']),
+        model: str(row['Marketing model']),
+        type: str(row['Type']) || 'Phụ kiện / Khác',
+        points: num(row['Điểm'])
+      });
+    });
+  }
+
+  // 3. Parse 'Center SO' (header is usually at row 3 -> range: 2)
+  const centerRecords = [];
+  const centerSheetName = wb.SheetNames.find(n => n.toLowerCase().includes('center'));
+  if (centerSheetName) {
+    const centerRows = XLSX.utils.sheet_to_json(wb.Sheets[centerSheetName], { range: 2, defval: null });
+    centerRows.forEach(row => {
+      if (!row['Đơn hàng chi tiết']) return;
+      const tStr = fmtDate(row['Ngày xuất bán']);
+      centerRecords.push({
+        order_no: str(row['Đơn hàng tổng']),
+        shop: str(row['Tên Brandshop']),
+        date: tStr.slice(0, 10),
+        time: tStr,
+        category: str(row['Danh mục']),
+        product: str(row['Tên sản phẩm']),
+        qty: num(row['Số lượng']),
+        retail_revenue: num(row['Doanh thu bán lẻ']),
+        receivable: num(row['Phải thu khách hàng']),
+        creator: str(row['Người lên đơn']),
+        kpi_staff: str(row['Name KPI 1']) || str(row['Người lên đơn']),
+        export_type: str(row['Loại xuất']),
+        status: str(row['Trạng thái']),
+        model: str(row['Model']),
+        type: str(row['Type']),
+        points: num(row['Điểm'])
+      });
+    });
+  }
+
+  const now = new Date();
+  const uploadedAt = `Cập nhật lúc ${now.toLocaleTimeString('vi-VN', { hour: '2-digit', minute: '2-digit' })} ngày ${now.toLocaleDateString('vi-VN')}`;
+
+  return {
+    meta: {
+      fileName: fileName,
+      uploadedAt: uploadedAt,
+      shopName: shopName
+    },
+    categories,
+    a7ProCount,
+    productivity,
+    klDl,
+    tatKpi,
+    kpiReport,
+    gcsmRecords,
+    centerRecords
+  };
+}
+
+// Render Everything
+function renderAll() {
+  if (!currentData) return;
+
+  // Header metadata
+  document.getElementById('shopTitle').textContent = currentData.meta.shopName || 'OPPO Experience & Service Store';
+  document.getElementById('currentFileName').textContent = currentData.meta.fileName || 'Báo cáo Sale.xlsx';
+  document.getElementById('lastUpdatedText').textContent = currentData.meta.uploadedAt || '';
+  const effectiveCenterCount = typeof mgIsCenterSales === 'function' ? currentData.centerRecords.filter(mgIsCenterSales).length : currentData.centerRecords.length;
+  const completedGcsmCount = typeof mgIsEligibleGcsm === 'function' ? currentData.gcsmRecords.filter(mgIsEligibleGcsm).length : currentData.gcsmRecords.length;
+  document.getElementById('recordCountSummary').textContent = `${completedGcsmCount} giao dịch GCSM SO hoàn tất • ${effectiveCenterCount} đơn Center SO hiệu lực`;
+
+  renderHeroCards();
+  renderCategoryGrid();
+  renderKpiReportTable();
+  renderCharts();
+  renderTopProducts();
+  populateTransactionFilters();
+  renderTransactionsTable();
+  lucide.createIcons();
+}
+
+function renderHeroCards() {
+  const totalCat = currentData.categories.find(c => c.key === 'TOTAL') || { target: 0, actual: 0 };
+  const phoneCat = currentData.categories.find(c => c.key === 'PHONE') || { target: 0, actual: 0 };
+  const totalPct = totalCat.target > 0 ? (totalCat.actual / totalCat.target) : 0;
+  const phonePct = phoneCat.target > 0 ? (phoneCat.actual / phoneCat.target) : 0;
+
+  // Calculate total retail revenue from Center SO (Xuất bán + Hiệu lực) & GCSM paid
+  const centerRev = currentData.centerRecords
+    .filter(r => typeof mgIsCenterSales === 'function' ? mgIsCenterSales(r) : (r.export_type.toLowerCase().includes('bán') && r.status.toLowerCase().includes('hiệu lực')))
+    .reduce((sum, r) => sum + (r.retail_revenue || r.receivable || 0), 0);
+  const gcsmRev = currentData.gcsmRecords
+    .filter(r => typeof mgIsEligibleGcsm === 'function' ? mgIsEligibleGcsm(r) : String(r.status || '').trim().toLowerCase() === 'completed')
+    .reduce((sum, r) => sum + (r.retail_price || 0), 0);
+  const totalRevenue = centerRev + gcsmRev;
+
+  const lang = sessionStorage.getItem('oppo_baclieu_lang_v1') || 'vi';
+  const heroText = {
+    vi: {
+      totalTitle: 'TỔNG ĐIỂM HOÀN THÀNH',
+      totalSub: `Đạt ${fmtPercent(totalPct)} chỉ tiêu tháng`,
+      totalPass: 'Vượt chỉ tiêu',
+      totalRun: 'Đang chạy',
+      phoneTitle: 'ĐIỂM BÁN ĐIỆN THOẠI',
+      phoneSub: `Hoàn thành ${fmtPercent(phonePct)} • A7 Pro: ${currentData.a7ProCount} máy`,
+      phonePass: 'Hoàn thành',
+      phoneRun: 'Cần tăng tốc',
+      revTitle: 'DOANH THU GHI NHẬN',
+      revSub: `Center SO: ${fmtCurrency(centerRev)}`,
+      revBadge: 'Thực thu & Bán lẻ'
+    },
+    en: {
+      totalTitle: 'TOTAL SCORE',
+      totalSub: `Achieved ${fmtPercent(totalPct)} of monthly target`,
+      totalPass: 'Target Met',
+      totalRun: 'In Progress',
+      phoneTitle: 'PHONE SALES SCORE',
+      phoneSub: `Completed ${fmtPercent(phonePct)} • A7 Pro: ${currentData.a7ProCount} units`,
+      phonePass: 'Completed',
+      phoneRun: 'Need Push',
+      revTitle: 'RECOGNIZED REVENUE',
+      revSub: `Center SO: ${fmtCurrency(centerRev)}`,
+      revBadge: 'Retail & Net'
+    },
+    zh: {
+      totalTitle: '总完成积分',
+      totalSub: `已完成月度目标 ${fmtPercent(totalPct)}`,
+      totalPass: '已达标',
+      totalRun: '进行中',
+      phoneTitle: '手机销售积分',
+      phoneSub: `完成 ${fmtPercent(phonePct)} • A7 Pro: ${currentData.a7ProCount} 台`,
+      phonePass: '已完成',
+      phoneRun: '需加速',
+      revTitle: '确认营业额',
+      revSub: `Center SO: ${fmtCurrency(centerRev)}`,
+      revBadge: '实收与零售'
+    }
+  }[lang] || {};
+
+  const cards = [
+    {
+      title: heroText.totalTitle,
+      value: `${fmtNumber(totalCat.actual)} / ${fmtNumber(totalCat.target)}`,
+      sub: heroText.totalSub,
+      badge: totalPct >= 1 ? heroText.totalPass : heroText.totalRun,
+      badgeColor: totalPct >= 1 ? 'bg-emerald-100 text-emerald-800' : 'bg-amber-100 text-amber-800',
+      icon: 'award',
+      iconBg: 'bg-gradient-to-br from-emerald-500 to-teal-600 text-white shadow-sm',
+      accent: 'from-emerald-500 to-teal-500',
+      barColor: totalPct >= 1 ? 'bg-emerald-500' : 'bg-amber-500',
+      pct: Math.min(totalPct * 100, 100)
+    },
+    {
+      title: heroText.phoneTitle,
+      value: `${fmtNumber(phoneCat.actual)} / ${fmtNumber(phoneCat.target)}`,
+      sub: heroText.phoneSub,
+      badge: phonePct >= 1 ? heroText.phonePass : heroText.phoneRun,
+      badgeColor: phonePct >= 1 ? 'bg-emerald-100 text-emerald-800' : 'bg-rose-100 text-rose-800',
+      icon: 'smartphone',
+      iconBg: 'bg-gradient-to-br from-blue-500 to-indigo-600 text-white shadow-sm',
+      accent: 'from-blue-500 to-indigo-500',
+      barColor: phonePct >= 1 ? 'bg-emerald-500' : 'bg-blue-500',
+      pct: Math.min(phonePct * 100, 100)
+    },
+    {
+      title: heroText.revTitle,
+      value: fmtCurrency(totalRevenue),
+      sub: heroText.revSub,
+      badge: heroText.revBadge,
+      badgeColor: 'bg-indigo-100 text-indigo-800',
+      icon: 'banknote',
+      iconBg: 'bg-gradient-to-br from-indigo-500 to-purple-600 text-white shadow-sm',
+      accent: 'from-indigo-500 to-purple-500',
+      barColor: 'bg-indigo-500',
+      pct: totalRevenue > 0 ? Math.min((centerRev / totalRevenue) * 100, 100) : 0
+    }
+  ];
+
+  document.getElementById('heroKpiCards').innerHTML = cards.map(c => `
+    <div class="bg-white rounded-xl border border-slate-200 px-3.5 py-3 shadow-sm hover:shadow-md transition relative overflow-hidden">
+      <div class="absolute top-0 left-0 right-0 h-1 bg-gradient-to-r ${c.accent}"></div>
+      <div class="flex items-center justify-between gap-2.5 pt-0.5">
+        <div class="flex items-center gap-2.5 min-w-0">
+          <div class="w-9 h-9 rounded-lg flex items-center justify-center shrink-0 ${c.iconBg}">
+            <i data-lucide="${c.icon}" class="w-4 h-4"></i>
+          </div>
+          <div class="min-w-0">
+            <p class="text-[10px] font-bold tracking-wider text-slate-500 uppercase truncate mb-0">${c.title}</p>
+            <p class="text-base sm:text-lg font-extrabold text-slate-900 leading-tight mb-0">${c.value}</p>
+          </div>
+        </div>
+        <span class="px-2 py-0.5 rounded-full text-[10px] font-semibold shrink-0 ${c.badgeColor}">${c.badge}</span>
+      </div>
+      <div class="mt-2.5 flex items-center justify-between gap-2">
+        <p class="text-[11px] text-slate-500 truncate mb-0">${c.sub}</p>
+        <span class="text-[10px] font-semibold text-slate-400 shrink-0">${c.pct.toFixed(0)}%</span>
+      </div>
+      <div class="w-full h-1 bg-slate-100 rounded-full overflow-hidden mt-1.5">
+        <div class="h-full rounded-full ${c.barColor}" style="width: ${c.pct.toFixed(1)}%"></div>
+      </div>
+    </div>
+  `).join('');
+}
+
+function renderCategoryGrid() {
+  const subCats = currentData.categories.filter(c => c.key !== 'TOTAL');
+  document.getElementById('categoryProgressGrid').innerHTML = subCats.map(cat => {
+    const pct = cat.target > 0 ? (cat.actual / cat.target) : (cat.actual > 0 ? 1 : 0);
+    const pctDisplay = cat.target > 0 ? `${(pct * 100).toFixed(1)}%` : (cat.actual > 0 ? '100%' : '0%');
+    const barWidth = Math.min(pct * 100, 100);
+
+    let barColor = 'bg-emerald-500';
+    let textColor = 'text-emerald-700';
+    let bgBadge = 'bg-emerald-50';
+    if (cat.target > 0 && pct < 0.8) {
+      barColor = 'bg-rose-500';
+      textColor = 'text-rose-700';
+      bgBadge = 'bg-rose-50';
+    } else if (cat.target > 0 && pct < 1) {
+      barColor = 'bg-amber-500';
+      textColor = 'text-amber-700';
+      bgBadge = 'bg-amber-50';
+    }
+
+    return `
+      <div class="p-4 rounded-xl border border-slate-200/80 bg-slate-50/50 hover:bg-white transition">
+        <div class="flex items-center justify-between mb-2">
+          <span class="text-xs font-bold text-slate-800">${cat.name}</span>
+          <span class="text-xs font-bold px-2 py-0.5 rounded-md ${bgBadge} ${textColor}">${pctDisplay}</span>
+        </div>
+        <div class="flex items-baseline justify-between text-xs mb-2">
+          <span class="text-slate-500">Thực đạt: <strong class="text-slate-900 text-sm">${fmtNumber(cat.actual)}</strong></span>
+          <span class="text-slate-500">Target: <strong class="text-slate-700">${fmtNumber(cat.target)}</strong></span>
+        </div>
+        <div class="w-full h-2 bg-slate-200 rounded-full overflow-hidden">
+          <div class="h-full ${barColor} progress-bar-fill rounded-full" style="width: ${barWidth}%"></div>
+        </div>
+      </div>
+    `;
+  }).join('');
+}
+
+function renderKpiReportTable() {
+  const tbody = document.getElementById('kpiReportTableBody');
+  if (!tbody) return;
+  tbody.innerHTML = '<tr><td colspan="5" class="py-5 text-center text-slate-500">Chưa cập nhật dữ liệu KPI tháng. Mục này sẽ được mở khi bổ sung file nguồn.</td></tr>';
+  return;
+  tbody.innerHTML = currentData.kpiReport.map(item => {
+    const isPass = item.status.toUpperCase().includes('ĐẠT') && !item.status.toUpperCase().includes('KHÔNG');
+    const badge = isPass
+      ? '<span class="inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-bold bg-emerald-100 text-emerald-800">ĐẠT</span>'
+      : '<span class="inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-bold bg-rose-100 text-rose-800">CHƯA ĐẠT</span>';
+
+    const accDisplay = item.accumulated < 1 && item.accumulated > 0 ? fmtPercent(item.accumulated) : fmtNumber(item.accumulated);
+    const targetDisplay = item.target === 0 ? '-' : fmtNumber(item.target);
+    const rateDisplay = item.target === 0 ? '-' : fmtPercent(item.rate);
+
+    return `
+      <tr class="hover:bg-slate-50">
+        <td class="py-2.5 pr-2 font-medium text-slate-800">${item.name}</td>
+        <td class="py-2.5 px-2 text-right font-bold text-slate-900">${accDisplay}</td>
+        <td class="py-2.5 px-2 text-right text-slate-500">${targetDisplay}</td>
+        <td class="py-2.5 px-2 text-right font-semibold ${isPass ? 'text-emerald-700' : 'text-rose-600'}">${rateDisplay}</td>
+        <td class="py-2.5 pl-2 text-center">${badge}</td>
+      </tr>
+    `;
+  }).join('');
+}
+
+function destroyChart(id) {
+  if (charts[id]) {
+    charts[id].destroy();
+    delete charts[id];
+  }
+}
+
+function renderCharts() {
+  if (typeof ApexCharts === 'undefined') return;
+  const subCats = currentData.categories.filter(c => c.key !== 'TOTAL');
+
+  // Build daily aggregates (Center SO + GCSM SO by date)
+  const dailyMap = {};
+  currentData.centerRecords.forEach(r => {
+    if (!r.date) return;
+    if (!dailyMap[r.date]) dailyMap[r.date] = { points: 0, rev: 0, centerCount: 0, gcsmCount: 0 };
+    if (String(r.export_type || '').toLowerCase().includes('bán') && String(r.status || '').toLowerCase().includes('hiệu lực')) {
+      dailyMap[r.date].points += (r.points || 0);
+      dailyMap[r.date].rev += (r.receivable || r.retail_revenue || 0) / 1000000;
+      dailyMap[r.date].centerCount += 1;
+    }
+  });
+  currentData.gcsmRecords.forEach(r => {
+    if (!r.date) return;
+    if (!dailyMap[r.date]) dailyMap[r.date] = { points: 0, rev: 0, centerCount: 0, gcsmCount: 0 };
+    dailyMap[r.date].points += (r.points || 0);
+    dailyMap[r.date].rev += (r.retail_price || 0) / 1000000;
+    dailyMap[r.date].gcsmCount += 1;
+  });
+  const sortedDates = Object.keys(dailyMap).sort();
+
+  // 0. Hope UI widgetchart.html Sparkline Cards (#chart-1 .. #chart-4)
+  const totalPts = sortedDates.reduce((s, d) => s + dailyMap[d].points, 0);
+  const totalRevM = sortedDates.reduce((s, d) => s + dailyMap[d].rev, 0);
+  const totalCenter = sortedDates.reduce((s, d) => s + dailyMap[d].centerCount, 0);
+  const totalGcsm = sortedDates.reduce((s, d) => s + dailyMap[d].gcsmCount, 0);
+
+  const sparkConfigs = [
+    { id: 'chart-1', valId: 'sparkVal1', badge: `${fmtNumber(totalPts)} đ`, name: 'Tổng điểm', color: '#344ed1', data: sortedDates.map(d => Number(dailyMap[d].points.toFixed(1))) },
+    { id: 'chart-2', valId: 'sparkVal2', badge: `${fmtNumber(totalRevM)} Tr`, name: 'Doanh thu (Tr)', color: '#d48918', data: sortedDates.map(d => Number(dailyMap[d].rev.toFixed(2))) },
+    { id: 'chart-3', valId: 'sparkVal3', badge: `${totalCenter} đơn`, name: 'Center SO', color: '#07750b', data: sortedDates.map(d => dailyMap[d].centerCount) },
+    { id: 'chart-4', valId: 'sparkVal4', badge: `${totalGcsm} đơn`, name: 'GCSM SO', color: '#b91d12', data: sortedDates.map(d => dailyMap[d].gcsmCount) }
+  ];
+
+  sparkConfigs.forEach(cfg => {
+    const valEl = document.getElementById(cfg.valId);
+    if (valEl) valEl.textContent = cfg.badge;
+    const host = document.getElementById(cfg.id);
+    if (!host) return;
+    destroyChart(cfg.id);
+    charts[cfg.id] = new ApexCharts(host, {
+      chart: { height: 80, type: 'area', sparkline: { enabled: true } },
+      dataLabels: { enabled: false },
+      stroke: { width: 3, curve: 'smooth' },
+      fill: { type: 'gradient', gradient: { shadeIntensity: 1, opacityFrom: 0.45, opacityTo: 0 } },
+      series: [{ name: cfg.name, data: cfg.data.length ? cfg.data : [0] }],
+      colors: [cfg.color],
+      xaxis: { categories: sortedDates.length ? sortedDates.map(d => d.slice(5)) : ['—'] },
+      tooltip: { fixed: { enabled: false }, x: { show: true }, marker: { show: false } }
+    });
+    charts[cfg.id].render();
+  });
+
+  // 1. Category Target vs Actual Bar Chart (Hope UI ApexCharts)
+  const chartLang = sessionStorage.getItem('oppo_baclieu_lang_v1') || 'vi';
+  const chartLabels = {
+    vi: { target: 'Chỉ tiêu tháng', actual: 'Thực đạt', pts: 'Điểm đạt được', rev: 'Doanh thu (Triệu VNĐ)', ptsAxis: 'Điểm', revAxis: 'Triệu VNĐ', empty: 'Chưa có dữ liệu' },
+    en: { target: 'Monthly Target', actual: 'Actual', pts: 'Points Earned', rev: 'Revenue (M VND)', ptsAxis: 'Points', revAxis: 'M VND', empty: 'No data' },
+    zh: { target: '月度目标', actual: '实际达成', pts: '获得积分', rev: '营业额 (百万越盾)', ptsAxis: '积分', revAxis: '百万越盾', empty: '暂无数据' }
+  }[chartLang] || {};
+
+  destroyChart('categoryBarChart');
+  const barEl = document.getElementById('categoryBarChart');
+  if (barEl) {
+    charts['categoryBarChart'] = new ApexCharts(barEl, {
+      series: [
+        { name: chartLabels.target, data: subCats.map(c => Number((c.target || 0).toFixed(1))) },
+        { name: chartLabels.actual, data: subCats.map(c => Number((c.actual || 0).toFixed(1))) }
+      ],
+      chart: { type: 'bar', height: 270, toolbar: { show: false } },
+      colors: ['#4bc7d2', '#3a57e8'],
+      plotOptions: { bar: { horizontal: false, columnWidth: '48%', borderRadius: 5 } },
+      dataLabels: { enabled: false },
+      stroke: { show: true, width: 2, colors: ['transparent'] },
+      xaxis: {
+        categories: subCats.map(c => c.name),
+        labels: { style: { colors: '#8A92A6', fontSize: '11px' } }
+      },
+      yaxis: { labels: { style: { colors: '#8A92A6' } } },
+      legend: { position: 'top', horizontalAlign: 'right' },
+      fill: { opacity: 1 }
+    });
+    charts['categoryBarChart'].render();
+  }
+
+  // 2. Category Donut Chart (Hope UI ApexCharts)
+  destroyChart('categoryDoughnutChart');
+  const nonZeroCats = subCats.filter(c => c.actual > 0);
+  const donutEl = document.getElementById('categoryDoughnutChart');
+  if (donutEl) {
+    charts['categoryDoughnutChart'] = new ApexCharts(donutEl, {
+      series: nonZeroCats.length ? nonZeroCats.map(c => Number(c.actual.toFixed(1))) : [1],
+      labels: nonZeroCats.length ? nonZeroCats.map(c => c.name) : ['Chưa có dữ liệu'],
+      chart: { type: 'donut', height: 270 },
+      colors: ['#3a57e8', '#4bc7d2', '#07750b', '#d48918', '#b91d12', '#7c3aed', '#0d9488'],
+      plotOptions: { pie: { donut: { size: '64%' } } },
+      dataLabels: { enabled: false },
+      legend: { position: 'bottom', fontSize: '11px' }
+    });
+    charts['categoryDoughnutChart'].render();
+  }
+
+  // 3. Daily Trend Area Chart (Hope UI ApexCharts)
+  destroyChart('dailyTrendChart');
+  const trendEl = document.getElementById('dailyTrendChart');
+  if (trendEl) {
+    charts['dailyTrendChart'] = new ApexCharts(trendEl, {
+      series: [
+        { name: chartLabels.pts, data: sortedDates.map(d => Number(dailyMap[d].points.toFixed(1))) },
+        { name: chartLabels.rev, data: sortedDates.map(d => Number(dailyMap[d].rev.toFixed(2))) }
+      ],
+      chart: { height: 270, type: 'area', toolbar: { show: false } },
+      colors: ['#3a57e8', '#4bc7d2'],
+      dataLabels: { enabled: false },
+      stroke: { curve: 'smooth', width: 3 },
+      fill: { type: 'gradient', gradient: { shadeIntensity: 1, opacityFrom: 0.4, opacityTo: 0.05 } },
+      xaxis: {
+        categories: sortedDates.map(d => d.slice(5)),
+        labels: { style: { colors: '#8A92A6', fontSize: '11px' } }
+      },
+      yaxis: [
+        { title: { text: chartLabels.ptsAxis }, labels: { style: { colors: '#8A92A6' } } },
+        { opposite: true, title: { text: chartLabels.revAxis }, labels: { style: { colors: '#8A92A6' } } }
+      ],
+      legend: { position: 'top' }
+    });
+    charts['dailyTrendChart'].render();
+  }
+}
+
+function renderTopProducts() {
+  const prodMap = {};
+  currentData.centerRecords.forEach(r => {
+    if (!r.export_type.toLowerCase().includes('bán') || !r.status.toLowerCase().includes('hiệu lực')) return;
+    const key = r.model || r.product;
+    if (!key) return;
+    if (!prodMap[key]) prodMap[key] = { name: key, type: r.type || r.category, qty: 0, rev: 0, points: 0 };
+    prodMap[key].qty += r.qty;
+    prodMap[key].rev += (r.receivable || r.retail_revenue || 0);
+    prodMap[key].points += r.points;
+  });
+  currentData.gcsmRecords.forEach(r => {
+    if (r.points <= 0 && r.retail_price <= 0) return;
+    const key = r.product || r.model;
+    if (!key) return;
+    if (!prodMap[key]) prodMap[key] = { name: key, type: r.type, qty: 0, rev: 0, points: 0 };
+    prodMap[key].qty += r.qty;
+    prodMap[key].rev += r.retail_price;
+    prodMap[key].points += r.points;
+  });
+
+  const sorted = Object.values(prodMap).sort((a, b) => b.points - a.points || b.qty - a.qty).slice(0, 10);
+  document.getElementById('topProductsTableBody').innerHTML = sorted.map((p, idx) => `
+    <tr class="hover:bg-slate-50">
+      <td class="py-2.5 pr-2 font-bold text-slate-400">${idx + 1}</td>
+      <td class="py-2.5 px-2 font-semibold text-slate-800">${p.name}</td>
+      <td class="py-2.5 px-2"><span class="px-2 py-0.5 rounded bg-slate-100 text-slate-600 text-[11px]">${p.type || '-'}</span></td>
+      <td class="py-2.5 px-2 text-right font-medium">${fmtNumber(p.qty)}</td>
+      <td class="py-2.5 px-2 text-right text-slate-600">${fmtCurrency(p.rev)}</td>
+      <td class="py-2.5 pl-2 text-right font-bold text-emerald-700">${fmtNumber(p.points)}</td>
+    </tr>
+  `).join('');
+}
+
+function populateTransactionFilters() {
+  const types = new Set();
+  currentData.centerRecords.forEach(r => { if (r.type) types.add(r.type.toUpperCase()); });
+  currentData.gcsmRecords.forEach(r => { if (r.type) types.add(r.type.toUpperCase()); });
+
+  const select = document.getElementById('txTypeFilter');
+  const currentVal = select.value;
+  select.innerHTML = '<option value="ALL">Tất cả nhóm hàng</option>' +
+    Array.from(types).sort().map(t => `<option value="${t}">${t}</option>`).join('');
+  if (Array.from(types).includes(currentVal)) select.value = currentVal;
+}
+
+function renderTransactionsTable() {
+  const sourceFilter = document.getElementById('txSourceFilter').value;
+  const typeFilter = document.getElementById('txTypeFilter').value;
+  const search = document.getElementById('txSearchInput').value.toLowerCase().trim();
+
+  let unified = [];
+  if (sourceFilter === 'ALL' || sourceFilter === 'CENTER') {
+    currentData.centerRecords.forEach(r => {
+      unified.push({
+        source: 'Center SO',
+        time: r.time,
+        order_no: r.order_no,
+        product: r.product || r.model,
+        type: (r.type || r.category || '').toUpperCase(),
+        staff: r.kpi_staff || r.creator,
+        qty: r.qty,
+        revenue: r.receivable || r.retail_revenue || 0,
+        points: r.points,
+        note: r.export_type
+      });
+    });
+  }
+  if (sourceFilter === 'ALL' || sourceFilter === 'GCSM') {
+    currentData.gcsmRecords.forEach(r => {
+      unified.push({
+        source: 'GCSM SO',
+        time: r.time,
+        order_no: r.order_no,
+        product: r.product,
+        type: (r.type || '').toUpperCase(),
+        staff: r.creator,
+        qty: r.qty,
+        revenue: r.retail_price || 0,
+        points: r.points,
+        note: r.status
+      });
+    });
+  }
+
+  const filtered = unified.filter(item => {
+    if (typeFilter !== 'ALL' && item.type !== typeFilter) return false;
+    if (search) {
+      const hay = `${item.order_no} ${item.product} ${item.staff} ${item.type}`.toLowerCase();
+      if (!hay.includes(search)) return false;
+    }
+    return true;
+  }).sort((a, b) => (b.time || '').localeCompare(a.time || ''));
+
+  const displayList = filtered.slice(0, 150);
+  document.getElementById('txTableBody').innerHTML = displayList.map(item => `
+    <tr class="hover:bg-slate-50">
+      <td class="py-2 px-3">
+        <span class="px-2 py-0.5 rounded text-[10px] font-semibold ${item.source === 'Center SO' ? 'bg-blue-50 text-blue-700' : 'bg-purple-50 text-purple-700'}">
+          ${item.source}
+        </span>
+      </td>
+      <td class="py-2 px-3 text-slate-500 whitespace-nowrap">${item.time}</td>
+      <td class="py-2 px-3 font-mono text-[11px] text-slate-600">${item.order_no}</td>
+      <td class="py-2 px-3 font-medium text-slate-800">${item.product}</td>
+      <td class="py-2 px-3 text-slate-500">${item.type || '-'}</td>
+      <td class="py-2 px-3 text-slate-700">${item.staff}</td>
+      <td class="py-2 px-3 text-right">${fmtNumber(item.qty)}</td>
+      <td class="py-2 px-3 text-right text-slate-600">${fmtCurrency(item.revenue)}</td>
+      <td class="py-2 px-3 text-right font-bold ${item.points > 0 ? 'text-emerald-700' : 'text-slate-400'}">${fmtNumber(item.points)}</td>
+    </tr>
+  `).join('');
+
+  document.getElementById('txPaginationInfo').textContent = `Hiển thị ${displayList.length} / ${filtered.length} giao dịch phù hợp`;
+}

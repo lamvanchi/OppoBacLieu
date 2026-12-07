@@ -1,0 +1,1244 @@
+<!doctype html>
+<html lang="vi" dir="ltr" translate="no" data-bs-theme="light" data-bs-theme-color="theme-color-default">
+  <head>
+    <meta charset="utf-8">
+    <meta name="google" content="notranslate">
+    <meta name="viewport" content="width=device-width, initial-scale=1, shrink-to-fit=no">
+    <title>OPPO Bạc Liêu | Quản Lý Bán Hàng &amp; Dịch Vụ</title>
+
+    <!-- Favicon -->
+    <link rel="shortcut icon" href="./assets/images/favicon.ico">
+
+    <!-- Hope UI CSS -->
+    <link rel="stylesheet" href="./assets/css/core/libs.min.css">
+    <link rel="stylesheet" href="./assets/vendor/aos/dist/aos.css">
+    <link rel="stylesheet" href="./assets/css/hope-ui.min.css?v=5.0.0">
+    <link rel="stylesheet" href="./assets/css/custom.min.css?v=5.0.0">
+    <link rel="stylesheet" href="./assets/css/customizer.min.css?v=5.0.0">
+    <link rel="stylesheet" href="./assets/css/rtl.min.css?v=5.0.0">
+
+    <!-- Tailwind (preflight disabled to preserve Bootstrap 5 / Hope UI styles) -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script>
+      tailwind.config = {
+        corePlugins: { preflight: false },
+        theme: {
+          extend: {
+            colors: {
+              oppo: { 50: '#f0fdfa', 100: '#ccfbf1', 500: '#14b8a6', 600: '#0d9488', 700: '#0f766e' }
+            }
+          }
+        }
+      };
+    </script>
+
+    <!-- Libraries required by OPPO Services modules -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+    <script src="https://unpkg.com/lucide@latest"></script>
+
+    <style>
+      .tab-btn.active {
+        background-color: #3a57e8 !important;
+        color: #ffffff !important;
+        border-color: #3a57e8 !important;
+      }
+      .chart-box {
+        position: relative;
+        height: 270px;
+        width: 100%;
+      }
+      .iq-navbar-header .iq-header-img {
+        z-index: 0;
+      }
+      .iq-navbar-header .iq-container {
+        position: relative;
+        z-index: 1;
+      }
+      .content-inner {
+        position: relative;
+        z-index: 2;
+      }
+    </style>
+  </head>
+  <body>
+    <!-- Loader Start -->
+    <div id="loading">
+      <div class="loader simple-loader">
+        <div class="loader-body"></div>
+      </div>
+    </div>
+    <!-- Loader END -->
+
+    <!-- Drag & Drop Overlay -->
+    <div id="dropZoneOverlay" class="hidden fixed inset-0 z-[9998] bg-slate-900/70 backdrop-blur-sm items-center justify-center">
+      <div class="bg-white rounded-2xl p-8 text-center shadow-2xl max-w-md mx-4">
+        <i data-lucide="upload-cloud" class="w-12 h-12 text-emerald-600 mx-auto mb-3"></i>
+        <h4 class="text-lg font-bold text-slate-900 mb-1">Thả file Excel vào đây</h4>
+        <p class="text-sm text-slate-500">Vui lòng dùng nút Upload Center SO hoặc Upload GCSM SO để tránh ghi đè chéo.</p>
+      </div>
+    </div>
+
+    <!-- Toast Container -->
+    <div id="toastContainer" class="fixed bottom-4 right-4 z-[9999] flex flex-col gap-2"></div>
+
+    <!-- Sidebar Start -->
+    <aside class="sidebar sidebar-default sidebar-white sidebar-base navs-rounded-all">
+      <div class="sidebar-header d-flex align-items-center justify-content-start">
+        <a href="#overview" class="navbar-brand" onclick="activateOppoTab('overview'); return false;">
+          <div class="logo-main">
+            <div class="logo-normal">
+              <svg class="icon-30 text-primary" viewBox="0 0 30 30" fill="none" xmlns="http://www.w3.org/2000/svg">
+                <rect x="-0.757324" y="19.2427" width="28" height="4" rx="2" transform="rotate(-45 -0.757324 19.2427)" fill="currentColor"/>
+                <rect x="7.72803" y="27.728" width="28" height="4" rx="2" transform="rotate(-45 7.72803 27.728)" fill="currentColor"/>
+                <rect x="10.5366" y="16.3945" width="16" height="4" rx="2" transform="rotate(45 10.5366 16.3945)" fill="currentColor"/>
+                <rect x="10.5562" y="-0.556152" width="28" height="4" rx="2" transform="rotate(45 10.5562 -0.556152)" fill="currentColor"/>
+              </svg>
+            </div>
+            <div class="logo-mini">
+              <svg class="icon-30 text-primary" viewBox="0 0 30 30" fill="none" xmlns="http://www.w3.org/2000/svg">
+                <rect x="-0.757324" y="19.2427" width="28" height="4" rx="2" transform="rotate(-45 -0.757324 19.2427)" fill="currentColor"/>
+                <rect x="7.72803" y="27.728" width="28" height="4" rx="2" transform="rotate(-45 7.72803 27.728)" fill="currentColor"/>
+                <rect x="10.5366" y="16.3945" width="16" height="4" rx="2" transform="rotate(45 10.5366 16.3945)" fill="currentColor"/>
+                <rect x="10.5562" y="-0.556152" width="28" height="4" rx="2" transform="rotate(45 10.5562 -0.556152)" fill="currentColor"/>
+              </svg>
+            </div>
+          </div>
+          <h4 class="logo-title">OPPO Service</h4>
+        </a>
+        <div class="sidebar-toggle" data-toggle="sidebar" data-active="true">
+          <i class="icon">
+            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg">
+              <path d="M4.25 12.2744L19.25 12.2744" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"></path>
+              <path d="M10.2998 18.2988L4.2498 12.2748L10.2998 6.24976" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"></path>
+            </svg>
+          </i>
+        </div>
+      </div>
+
+      <div class="sidebar-body pt-0 data-scrollbar">
+        <div class="sidebar-list">
+          <ul class="navbar-nav iq-main-menu" id="sidebar-menu">
+            <li class="nav-item static-item">
+              <a class="nav-link static-item disabled" href="#" tabindex="-1">
+                <span class="default-icon">OPPO Bạc Liêu</span>
+                <span class="mini-icon">-</span>
+              </a>
+            </li>
+            <li class="nav-item">
+              <a class="nav-link active" href="#overview" data-sidebar-tab="overview" onclick="activateOppoTab('overview'); return false;">
+                <i class="icon"><i data-lucide="layout-dashboard" class="w-5 h-5"></i></i>
+                <span class="item-name" data-i18n="tab_overview">Tổng quan điều hành</span>
+              </a>
+            </li>
+            <li class="nav-item">
+              <a class="nav-link" href="#analysis" data-sidebar-tab="analysis" onclick="activateOppoTab('analysis'); return false;">
+                <i class="icon"><i data-lucide="bar-chart-3" class="w-5 h-5"></i></i>
+                <span class="item-name" data-i18n="tab_analysis">Phân tích bán hàng</span>
+              </a>
+            </li>
+            <li class="nav-item">
+              <a class="nav-link" href="#sync" data-sidebar-tab="sync" onclick="activateOppoTab('sync'); return false;">
+                <i class="icon"><i data-lucide="file-check" class="w-5 h-5"></i></i>
+                <span class="item-name" data-i18n="tab_sync">Đối soát đơn hàng</span>
+              </a>
+            </li>
+            <li class="nav-item">
+              <a class="nav-link" href="#promotion" data-sidebar-tab="promotion" onclick="activateOppoTab('promotion'); return false;">
+                <i class="icon"><i data-lucide="tag" class="w-5 h-5"></i></i>
+                <span class="item-name" data-i18n="tab_promotion">Tiện ích khuyến mãi</span>
+              </a>
+            </li>
+            <li class="nav-item">
+              <a class="nav-link" href="#management" data-sidebar-tab="management" onclick="activateOppoTab('management'); return false;">
+                <i class="icon"><i data-lucide="settings" class="w-5 h-5"></i></i>
+                <span class="item-name" data-i18n="tab_management">Quản lý dữ liệu</span>
+              </a>
+            </li>
+            <li class="nav-item">
+              <a class="nav-link" href="#guide" data-sidebar-tab="guide" onclick="activateOppoTab('guide'); return false;">
+                <i class="icon"><i data-lucide="book-open" class="w-5 h-5"></i></i>
+                <span class="item-name" data-i18n="tab_guide">Hướng dẫn sử dụng</span>
+              </a>
+            </li>
+            <li><hr class="hr-horizontal"></li>
+            <li class="nav-item static-item">
+              <a class="nav-link static-item disabled" href="#" tabindex="-1">
+                <span class="default-icon" data-i18n="nav_quick_actions">Thao tác nhanh</span>
+                <span class="mini-icon">-</span>
+              </a>
+            </li>
+            <li class="nav-item">
+              <a class="nav-link" href="#" onclick="document.getElementById('mgCenterFile').click(); return false;">
+                <i class="icon"><i data-lucide="upload" class="w-5 h-5"></i></i>
+                <span class="item-name" data-i18n="nav_upload_center">Tải lên Center SO</span>
+              </a>
+            </li>
+            <li class="nav-item">
+              <a class="nav-link" href="#" onclick="document.getElementById('mgGcsmFile').click(); return false;">
+                <i class="icon"><i data-lucide="file-up" class="w-5 h-5"></i></i>
+                <span class="item-name" data-i18n="nav_upload_gcsm">Tải lên GCSM SO</span>
+              </a>
+            </li>
+          </ul>
+        </div>
+      </div>
+      <div class="sidebar-footer p-3 border-top">
+        <div class="d-flex align-items-center gap-2">
+          <div class="avatar-40 rounded-circle bg-primary-subtle text-primary d-flex align-items-center justify-content-center fw-bold">OTG</div>
+          <div class="small">
+            <div class="fw-semibold">OPPO Service Store</div>
+            <div class="text-muted">Bản quyền • Oppo Bạc Liêu</div>
+          </div>
+        </div>
+      </div>
+    </aside>
+    <!-- Sidebar End -->
+
+    <main class="main-content">
+      <div class="position-relative iq-banner">
+        <!-- Nav Start -->
+        <nav class="nav navbar navbar-expand-xl navbar-light iq-navbar">
+          <div class="container-fluid navbar-inner">
+            <a href="#overview" class="navbar-brand" onclick="activateOppoTab('overview'); return false;">
+              <div class="logo-main">
+                <div class="logo-normal">
+                  <svg class="text-primary icon-30" viewBox="0 0 30 30" fill="none" xmlns="http://www.w3.org/2000/svg">
+                    <rect x="-0.757324" y="19.2427" width="28" height="4" rx="2" transform="rotate(-45 -0.757324 19.2427)" fill="currentColor"/>
+                    <rect x="7.72803" y="27.728" width="28" height="4" rx="2" transform="rotate(-45 7.72803 27.728)" fill="currentColor"/>
+                    <rect x="10.5366" y="16.3945" width="16" height="4" rx="2" transform="rotate(45 10.5366 16.3945)" fill="currentColor"/>
+                    <rect x="10.5562" y="-0.556152" width="28" height="4" rx="2" transform="rotate(45 10.5562 -0.556152)" fill="currentColor"/>
+                  </svg>
+                </div>
+              </div>
+              <h4 class="logo-title">OPPO Service</h4>
+            </a>
+            <div class="sidebar-toggle" data-toggle="sidebar" data-active="true">
+              <i class="icon">
+                <svg width="20px" class="icon-20" viewBox="0 0 24 24">
+                  <path fill="currentColor" d="M4,11V13H16L10.5,18.5L11.92,19.92L19.84,12L11.92,4.08L10.5,5.5L16,11H4Z" />
+                </svg>
+              </i>
+            </div>
+            <div class="input-group search-input">
+              <span class="input-group-text" id="search-input">
+                <i data-lucide="search" class="w-4 h-4"></i>
+              </span>
+              <input type="search" id="globalQuickSearch" class="form-control" data-i18n-placeholder="search_placeholder" placeholder="Tìm nhanh đơn hàng, sản phẩm, nhân viên...">
+            </div>
+            <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbarSupportedContent" aria-controls="navbarSupportedContent" aria-expanded="false" aria-label="Toggle navigation">
+              <span class="navbar-toggler-icon">
+                <span class="mt-2 navbar-toggler-bar bar1"></span>
+                <span class="navbar-toggler-bar bar2"></span>
+                <span class="navbar-toggler-bar bar3"></span>
+              </span>
+            </button>
+            <div class="collapse navbar-collapse" id="navbarSupportedContent">
+              <ul class="mb-2 navbar-nav ms-auto align-items-center navbar-list mb-lg-0 gap-2">
+                <li class="nav-item">
+                  <button type="button" class="btn btn-primary btn-sm d-flex align-items-center gap-1" onclick="document.getElementById('mgCenterFile').click()">
+                    <i data-lucide="upload" class="w-4 h-4"></i> Center SO
+                  </button>
+                </li>
+                <li class="nav-item">
+                  <button type="button" class="btn btn-outline-primary btn-sm d-flex align-items-center gap-1" onclick="document.getElementById('mgGcsmFile').click()">
+                    <i data-lucide="file-up" class="w-4 h-4"></i> GCSM SO
+                  </button>
+                </li>
+              </ul>
+            </div>
+            <div class="d-flex align-items-center gap-2 ms-2">
+              <!-- Language Switcher (VI / EN / ZH) -->
+              <div class="dropdown">
+                <button type="button" id="langDropdownBtn" class="btn btn-outline-secondary btn-sm d-flex align-items-center gap-1 rounded-pill px-2.5 fw-semibold dropdown-toggle" data-bs-toggle="dropdown" aria-expanded="false">
+                  <i data-lucide="globe" class="w-4 h-4"></i>
+                  <span id="currentLangBadge">VI</span>
+                </button>
+                <ul class="dropdown-menu dropdown-menu-end" aria-labelledby="langDropdownBtn">
+                  <li>
+                    <a class="dropdown-item d-flex align-items-center justify-content-between gap-2 lang-option" href="#" data-lang="vi" onclick="if(window.setOppoLanguage){window.setOppoLanguage('vi');}return false;">
+                      <span>🇻🇳 Tiếng Việt</span>
+                      <span class="badge bg-primary-subtle text-primary">VI</span>
+                    </a>
+                  </li>
+                  <li>
+                    <a class="dropdown-item d-flex align-items-center justify-content-between gap-2 lang-option" href="#" data-lang="en" onclick="if(window.setOppoLanguage){window.setOppoLanguage('en');}return false;">
+                      <span>🇺🇸 English</span>
+                      <span class="badge bg-primary-subtle text-primary">EN</span>
+                    </a>
+                  </li>
+                  <li>
+                    <a class="dropdown-item d-flex align-items-center justify-content-between gap-2 lang-option" href="#" data-lang="zh" onclick="if(window.setOppoLanguage){window.setOppoLanguage('zh');}return false;">
+                      <span>🇨🇳 中文</span>
+                      <span class="badge bg-primary-subtle text-primary">ZH</span>
+                    </a>
+                  </li>
+                </ul>
+              </div>
+              <button type="button" id="loginModeBtn" class="btn btn-outline-primary btn-sm d-flex align-items-center gap-1 rounded-pill px-3 fw-semibold" data-bs-toggle="modal" data-bs-target="#loginModal">
+                <i data-lucide="log-in" class="w-4 h-4"></i>
+                <span id="loginModeLabel">Chế độ: Quản lý</span>
+              </button>
+              <div class="nav-item dropdown custom-drop">
+                <a class="py-0 nav-link d-flex align-items-center" href="#" id="navbarDropdown" role="button" data-bs-toggle="dropdown" aria-expanded="false">
+                  <img src="./assets/images/avatars/01.png" alt="User-Profile" class="img-fluid avatar avatar-45 avatar-rounded border border-primary-subtle">
+                  <div class="caption ms-2 d-none d-sm-block">
+                    <h6 class="mb-0 caption-title" id="navUserName">Quản lý Bạc Liêu</h6>
+                    <p class="mb-0 caption-sub-title" id="navUserRole">Quản trị KPI &amp; Dịch vụ</p>
+                  </div>
+                </a>
+                <ul class="dropdown-menu dropdown-menu-end" aria-labelledby="navbarDropdown">
+                  <li>
+                    <a class="dropdown-item d-flex align-items-center gap-2" href="#" data-bs-toggle="modal" data-bs-target="#profileModal">
+                      <i data-lucide="user" class="w-4 h-4"></i> <span data-i18n="menu_profile">Hồ sơ người dùng</span>
+                    </a>
+                  </li>
+                  <li>
+                    <a class="dropdown-item d-flex align-items-center gap-2" href="#" data-bs-toggle="modal" data-bs-target="#loginModal">
+                      <i data-lucide="shield-check" class="w-4 h-4"></i> <span data-i18n="menu_login_mode">Chế độ đăng nhập</span>
+                    </a>
+                  </li>
+                  <li>
+                    <a class="dropdown-item d-flex align-items-center gap-2" href="#" data-bs-toggle="offcanvas" data-bs-target="#offcanvasExample">
+                      <i data-lucide="sliders" class="w-4 h-4"></i> <span data-i18n="menu_settings">Cài đặt giao diện</span>
+                    </a>
+                  </li>
+                  <li><hr class="dropdown-divider"></li>
+                  <li>
+                    <a class="dropdown-item d-flex align-items-center gap-2 text-danger" href="#" id="logoutBtn">
+                      <i data-lucide="log-out" class="w-4 h-4"></i> <span data-i18n="menu_logout">Đăng xuất</span>
+                    </a>
+                  </li>
+                </ul>
+              </div>
+            </div>
+          </div>
+        </nav>
+
+        <!-- Nav Header Component Start -->
+        <div class="iq-navbar-header" style="height: 200px;">
+          <div class="container-fluid iq-container">
+            <div class="row">
+              <div class="col-md-12">
+                <div class="flex-wrap d-flex justify-content-between align-items-center gap-3">
+                  <div>
+                    <h1 id="shopTitle">OPPO Experience &amp; Service Store</h1>
+                    <p class="mb-0" data-i18n="banner_subtitle">Quản lý bán hàng, KPI dịch vụ GCSM, tồn kho &amp; đối soát đơn hàng Bạc Liêu.</p>
+                  </div>
+                  <div class="d-flex flex-wrap gap-2">
+                    <span id="storageBadge" class="inline-flex items-center gap-1 px-2.5 py-1 rounded-md text-xs font-semibold bg-white text-slate-700">
+                      <i data-lucide="database" class="w-3.5 h-3.5"></i> Dữ liệu mặc định
+                    </span>
+                  </div>
+                </div>
+              </div>
+            </div>
+          </div>
+          <div class="iq-header-img">
+            <img src="./assets/images/dashboard/top-header.png" alt="header" class="theme-color-default-img img-fluid w-100 h-100 animated-scaleX">
+            <img src="./assets/images/dashboard/top-header1.png" alt="header" class="theme-color-purple-img img-fluid w-100 h-100 animated-scaleX">
+            <img src="./assets/images/dashboard/top-header2.png" alt="header" class="theme-color-blue-img img-fluid w-100 h-100 animated-scaleX">
+            <img src="./assets/images/dashboard/top-header3.png" alt="header" class="theme-color-green-img img-fluid w-100 h-100 animated-scaleX">
+            <img src="./assets/images/dashboard/top-header4.png" alt="header" class="theme-color-yellow-img img-fluid w-100 h-100 animated-scaleX">
+            <img src="./assets/images/dashboard/top-header5.png" alt="header" class="theme-color-pink-img img-fluid w-100 h-100 animated-scaleX">
+          </div>
+        </div>
+        <!-- Nav Header Component End -->
+      </div>
+
+      <div class="container-fluid content-inner mt-n5 py-0">
+        <!-- Tab Navigation Card -->
+        <div class="card mb-4">
+          <div class="card-body py-2 px-3">
+            <div class="d-flex flex-wrap gap-2 align-items-center justify-content-between">
+              <div class="d-flex flex-wrap gap-2">
+                <button type="button" class="tab-btn active btn btn-sm btn-outline-primary rounded-pill px-3" data-tab="overview" data-i18n="tab_overview">Tổng quan điều hành</button>
+                <button type="button" class="tab-btn btn btn-sm btn-outline-primary rounded-pill px-3" data-tab="analysis" data-i18n="tab_analysis">Phân tích bán hàng</button>
+                <button type="button" class="tab-btn btn btn-sm btn-outline-primary rounded-pill px-3" data-tab="sync" data-i18n="tab_sync">Đối soát đơn hàng</button>
+                <button type="button" class="tab-btn btn btn-sm btn-outline-primary rounded-pill px-3" data-tab="promotion" data-i18n="tab_promotion">Tiện ích khuyến mãi</button>
+                <button type="button" class="tab-btn btn btn-sm btn-outline-primary rounded-pill px-3" data-tab="management" data-i18n="tab_management">Quản lý dữ liệu</button>
+                <button type="button" class="tab-btn btn btn-sm btn-outline-primary rounded-pill px-3" data-tab="guide" data-i18n="tab_guide">Hướng dẫn sử dụng</button>
+              </div>
+              <div class="small text-muted d-flex flex-wrap gap-3">
+                <span><span data-i18n="meta_file">File</span>: <strong id="currentFileName">—</strong></span>
+                <span><span data-i18n="meta_updated">Cập nhật</span>: <strong id="lastUpdatedText">—</strong></span>
+                <span><span data-i18n="meta_tx">Giao dịch</span>: <strong id="recordCountSummary">—</strong></span>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- TAB 1: OVERVIEW -->
+        <section id="tab-overview" class="tab-content">
+          <div id="heroKpiCards" class="grid grid-cols-1 md:grid-cols-3 gap-4 mb-4"></div>
+
+          <!-- Hope UI Widget Chart Sparkline Cards -->
+          <div class="row g-4 mb-4">
+            <div class="col-lg-3 col-md-6">
+              <div class="card mb-0">
+                <div class="card-body">
+                  <div class="d-flex justify-content-between align-items-center mb-2">
+                    <span class="text-muted small fw-semibold" data-i18n="spark_total">Xu hướng Tổng điểm</span>
+                    <span class="badge bg-primary-subtle text-primary" id="sparkVal1">—</span>
+                  </div>
+                  <div id="chart-1"></div>
+                </div>
+              </div>
+            </div>
+            <div class="col-lg-3 col-md-6">
+              <div class="card mb-0">
+                <div class="card-body">
+                  <div class="d-flex justify-content-between align-items-center mb-2">
+                    <span class="text-muted small fw-semibold" data-i18n="spark_rev">Xu hướng Doanh thu</span>
+                    <span class="badge bg-warning-subtle text-warning" id="sparkVal2">—</span>
+                  </div>
+                  <div id="chart-2"></div>
+                </div>
+              </div>
+            </div>
+            <div class="col-lg-3 col-md-6">
+              <div class="card mb-0">
+                <div class="card-body">
+                  <div class="d-flex justify-content-between align-items-center mb-2">
+                    <span class="text-muted small fw-semibold" data-i18n="spark_center">Đơn Center SO</span>
+                    <span class="badge bg-success-subtle text-success" id="sparkVal3">—</span>
+                  </div>
+                  <div id="chart-3"></div>
+                </div>
+              </div>
+            </div>
+            <div class="col-lg-3 col-md-6">
+              <div class="card mb-0">
+                <div class="card-body">
+                  <div class="d-flex justify-content-between align-items-center mb-2">
+                    <span class="text-muted small fw-semibold" data-i18n="spark_gcsm">Đơn Dịch vụ GCSM</span>
+                    <span class="badge bg-danger-subtle text-danger" id="sparkVal4">—</span>
+                  </div>
+                  <div id="chart-4"></div>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <div class="card mb-4">
+            <div class="card-header d-flex justify-content-between align-items-center">
+              <h4 class="card-title mb-0" data-i18n="card_kpi_progress">Tiến độ KPI theo nhóm hàng</h4>
+            </div>
+            <div class="card-body">
+              <div id="categoryProgressGrid" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3"></div>
+            </div>
+          </div>
+
+          <div class="row g-4 mb-4">
+            <div class="col-lg-5">
+              <div class="card h-100">
+                <div class="card-header"><h4 class="card-title mb-0" data-i18n="card_bar">Chỉ tiêu vs Thực đạt</h4></div>
+                <div class="card-body"><div id="categoryBarChart"></div></div>
+              </div>
+            </div>
+            <div class="col-lg-3">
+              <div class="card h-100">
+                <div class="card-header"><h4 class="card-title mb-0" data-i18n="card_donut">Cơ cấu điểm</h4></div>
+                <div class="card-body"><div id="categoryDoughnutChart"></div></div>
+              </div>
+            </div>
+            <div class="col-lg-4">
+              <div class="card h-100">
+                <div class="card-header"><h4 class="card-title mb-0" data-i18n="card_trend">Xu hướng theo ngày</h4></div>
+                <div class="card-body"><div id="dailyTrendChart"></div></div>
+              </div>
+            </div>
+          </div>
+
+          <div class="row g-4 mb-4">
+            <div class="col-lg-6">
+              <div class="card h-100">
+                <div class="card-header"><h4 class="card-title mb-0" data-i18n="card_top_products">Sản phẩm bán chạy</h4></div>
+                <div class="card-body p-0">
+                  <div class="table-responsive">
+                    <table class="table table-striped mb-0 align-middle">
+                      <thead>
+                        <tr><th>#</th><th>Sản phẩm</th><th class="text-end">Loại</th><th class="text-end">SL</th><th class="text-end">Doanh thu</th><th class="text-end">Điểm</th></tr>
+                      </thead>
+                      <tbody id="topProductsTableBody"></tbody>
+                    </table>
+                  </div>
+                </div>
+              </div>
+            </div>
+            <div class="col-lg-6">
+              <div class="card h-100">
+                <div class="card-header"><h4 class="card-title mb-0" data-i18n="card_kpi_table">Bảng tổng hợp KPI nhóm hàng</h4></div>
+                <div class="card-body p-0">
+                  <div class="table-responsive">
+                    <table class="table table-striped mb-0 align-middle">
+                      <thead>
+                        <tr><th>Nhóm</th><th class="text-end" data-i18n="col_target">Chỉ tiêu</th><th class="text-end" data-i18n="col_actual">Thực đạt</th><th class="text-end" data-i18n="col_missing">Còn thiếu</th><th class="text-end" data-i18n="col_rate">Tỉ lệ</th><th data-i18n="col_status">Trạng thái</th></tr>
+                      </thead>
+                      <tbody id="kpiReportTableBody"></tbody>
+                    </table>
+                  </div>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <div class="row g-4 mb-4">
+            <div class="col-lg-6">
+              <div class="card h-100">
+                <div class="card-header"><h4 class="card-title mb-0" data-i18n="card_alerts">Cảnh báo quản lý</h4></div>
+                <div class="card-body"><div id="mgAlerts"></div></div>
+              </div>
+            </div>
+            <div class="col-lg-6">
+              <div class="card h-100">
+                <div class="card-header"><h4 class="card-title mb-0" data-i18n="card_inventory">Tồn kho (&gt;60 ngày)</h4></div>
+                <div class="card-body"><div id="mgInventoryPanel" class="text-sm text-slate-600">Đang tải…</div></div>
+              </div>
+            </div>
+          </div>
+
+          <div class="card mb-4">
+            <div class="card-header"><h4 class="card-title mb-0" data-i18n="card_insights">Nhận xét &amp; kế hoạch điều hành</h4></div>
+            <div class="card-body"><div id="mgOverviewInsights"></div></div>
+          </div>
+        </section>
+
+        <!-- TAB 2: ANALYSIS -->
+        <section id="tab-analysis" class="tab-content hidden">
+          <div class="card mb-4">
+            <div class="card-header"><h4 class="card-title mb-0">Bộ lọc phân tích bán hàng &amp; dịch vụ</h4></div>
+            <div class="card-body">
+              <div class="row g-3 align-items-end">
+                <div class="col-md-3">
+                  <label class="form-label small fw-semibold">Từ ngày</label>
+                  <input type="date" id="dashFrom" class="form-control">
+                </div>
+                <div class="col-md-3">
+                  <label class="form-label small fw-semibold">Đến ngày</label>
+                  <input type="date" id="dashTo" class="form-control">
+                </div>
+                <div class="col-md-4">
+                  <label class="form-label small fw-semibold">Nhân viên</label>
+                  <select id="dashStaff" class="form-select">
+                    <option value="ALL">Tất cả nhân viên</option>
+                  </select>
+                </div>
+                <div class="col-md-2">
+                  <button type="button" id="dashClearFilters" class="btn btn-outline-secondary w-100">Xóa lọc</button>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <div class="row g-4 mb-4">
+            <div class="col-lg-6">
+              <div class="card h-100">
+                <div class="card-header"><h4 class="card-title mb-0">Hiệu suất nhân viên (Center + GCSM)</h4></div>
+                <div class="card-body p-0">
+                  <div class="table-responsive">
+                    <table class="table table-striped mb-0 align-middle">
+                      <thead>
+                        <tr><th>Nhân viên</th><th class="text-end">Center</th><th class="text-end">GCSM</th><th class="text-end">Tổng điểm</th><th class="text-end">Doanh thu</th><th class="text-end">Tỉ trọng</th></tr>
+                      </thead>
+                      <tbody id="mgStaffBody"></tbody>
+                    </table>
+                  </div>
+                </div>
+              </div>
+            </div>
+            <div class="col-lg-6">
+              <div class="card h-100">
+                <div class="card-header"><h4 class="card-title mb-0">Sản phẩm / Dịch vụ bán chạy</h4></div>
+                <div class="card-body p-0">
+                  <div class="table-responsive">
+                    <table class="table table-striped mb-0 align-middle">
+                      <thead>
+                        <tr><th>Sản phẩm</th><th>Loại</th><th class="text-end">SL</th><th class="text-end">Doanh thu</th><th class="text-end">Điểm</th></tr>
+                      </thead>
+                      <tbody id="mgProductBody"></tbody>
+                    </table>
+                  </div>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <div class="row g-4 mb-4">
+            <div class="col-lg-6">
+              <div class="card h-100">
+                <div class="card-header"><h4 class="card-title mb-0">Đánh giá &amp; kế hoạch hành động</h4></div>
+                <div class="card-body"><div id="mgStaffAssessment"></div></div>
+              </div>
+            </div>
+            <div class="col-lg-6">
+              <div class="card h-100">
+                <div class="card-header"><h4 class="card-title mb-0">Dịch vụ GCSM &amp; chăm sóc khách hàng</h4></div>
+                <div class="card-body">
+                  <div id="mgServiceCards" class="grid grid-cols-2 gap-3 mb-4"></div>
+                  <div class="table-responsive">
+                    <table class="table table-striped mb-0 align-middle">
+                      <thead>
+                        <tr><th>Nhân viên</th><th class="text-end">Đơn DV</th><th class="text-end">Doanh thu</th><th class="text-end">Điểm</th></tr>
+                      </thead>
+                      <tbody id="mgServiceStaff"></tbody>
+                    </table>
+                  </div>
+                </div>
+              </div>
+            </div>
+          </div>
+        </section>
+
+        <!-- TAB 3: ORDER SYNC -->
+        <section id="tab-sync" class="tab-content hidden">
+          <div class="card mb-4">
+            <div class="card-header"><h4 class="card-title mb-0">Đối soát đơn hàng (Center SO &amp; GCSM SO)</h4></div>
+            <div class="card-body">
+              <div class="row g-3 align-items-end">
+                <div class="col-md-3">
+                  <label class="form-label small fw-semibold">Nguồn đơn</label>
+                  <select id="txSourceFilter" class="form-select">
+                    <option value="ALL">Tất cả</option>
+                    <option value="CENTER">Center SO</option>
+                    <option value="GCSM">GCSM SO</option>
+                  </select>
+                </div>
+                <div class="col-md-3">
+                  <label class="form-label small fw-semibold">Nhóm hàng</label>
+                  <select id="txTypeFilter" class="form-select">
+                    <option value="ALL">Tất cả nhóm hàng</option>
+                  </select>
+                </div>
+                <div class="col-md-6">
+                  <label class="form-label small fw-semibold">Tìm kiếm giao dịch</label>
+                  <input type="search" id="txSearchInput" class="form-control" placeholder="Mã đơn, sản phẩm, nhân viên...">
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <div class="card mb-4">
+            <div class="card-header d-flex justify-content-between align-items-center">
+              <h4 class="card-title mb-0">Chi tiết giao dịch</h4>
+              <span id="txPaginationInfo" class="small text-muted">—</span>
+            </div>
+            <div class="card-body p-0">
+              <div class="table-responsive">
+                <table class="table table-striped mb-0 align-middle">
+                  <thead>
+                    <tr>
+                      <th>Nguồn</th><th>Thời gian</th><th>Mã đơn</th><th>Sản phẩm</th><th>Nhóm</th><th>Nhân viên</th><th class="text-end">SL</th><th class="text-end">Doanh thu</th><th class="text-end">Điểm</th>
+                    </tr>
+                  </thead>
+                  <tbody id="txTableBody"></tbody>
+                </table>
+              </div>
+            </div>
+          </div>
+        </section>
+
+        <!-- TAB 4: PROMOTIONS -->
+        <section id="tab-promotion" class="tab-content hidden">
+          <div class="card mb-4">
+            <div class="card-body d-flex flex-wrap align-items-center justify-content-between gap-3">
+              <div>
+                <h4 class="card-title mb-1">Tiện Ích Khuyến Mãi T12/2026</h4>
+                <p class="mb-0 small text-muted">Tra cứu chương trình khuyến mãi Điện thoại &amp; IoT/Phụ kiện.</p>
+              </div>
+              <div class="d-flex gap-2" id="promotionModeTabs">
+                <button type="button" data-promo-mode="t12" class="px-4 py-2 rounded-lg text-sm font-semibold bg-emerald-700 text-white">KM Tổng Hợp T12</button>
+                <button type="button" data-promo-mode="phone" class="px-4 py-2 rounded-lg text-sm font-semibold bg-white border border-slate-300 text-slate-700">KM Điện Thoại T12</button>
+              </div>
+            </div>
+          </div>
+          <div id="promotionT12App"></div>
+          <div id="promotionPhoneT12App" class="hidden"></div>
+        </section>
+
+        <!-- TAB 5: DATA MANAGEMENT -->
+        <section id="tab-management" class="tab-content hidden">
+          <div class="row g-4 mb-4">
+            <div class="col-lg-5">
+              <div class="card h-100">
+                <div class="card-header"><h4 class="card-title mb-0" data-i18n="card_target_edit">Điều chỉnh chỉ tiêu theo tháng</h4></div>
+                <div class="card-body">
+                  <div class="mb-3">
+                    <label class="form-label small fw-semibold" data-i18n="lbl_select_month">Chọn tháng</label>
+                    <input type="month" id="mgTargetMonth" class="form-control">
+                  </div>
+                  <div id="mgTargetEditor" class="space-y-2 mb-4"></div>
+                  <div class="d-flex gap-2">
+                    <button type="button" id="mgSaveTargets" class="btn btn-primary flex-grow-1" data-i18n="btn_save_target">Lưu chỉ tiêu</button>
+                    <button type="button" id="mgResetTargets" class="btn btn-outline-secondary" data-i18n="btn_reset_target">Khôi phục gốc</button>
+                  </div>
+                </div>
+              </div>
+            </div>
+
+            <div class="col-lg-7">
+              <div class="card mb-4">
+                <div class="card-header"><h4 class="card-title mb-0" data-i18n="card_upload_src">Tải lên dữ liệu nguồn (Center SO &amp; GCSM SO)</h4></div>
+                <div class="card-body">
+                  <div class="row g-3">
+                    <div class="col-md-6">
+                      <label class="form-label small fw-semibold">Center SO (Excel/CSV)</label>
+                      <input type="file" id="mgCenterFile" class="form-control" accept=".xlsx,.xls,.csv">
+                      <div class="form-text">Chỉ tính đơn xuất bán có trạng thái hiệu lực.</div>
+                    </div>
+                    <div class="col-md-6">
+                      <label class="form-label small fw-semibold">GCSM SO (Excel/CSV)</label>
+                      <input type="file" id="mgGcsmFile" class="form-control" accept=".xlsx,.xls,.csv">
+                      <div class="form-text">Chỉ tính đơn hoàn tất; chấm điểm theo Rule.csv.</div>
+                    </div>
+                  </div>
+                </div>
+              </div>
+
+              <div class="card mb-4">
+                <div class="card-header"><h4 class="card-title mb-0">Xuất báo cáo</h4></div>
+                <div class="card-body">
+                  <div class="row g-3 align-items-end">
+                    <div class="col-md-5">
+                      <label class="form-label small fw-semibold">Ngày báo cáo Zalo</label>
+                      <input type="date" id="mgDailyDate" class="form-control">
+                    </div>
+                    <div class="col-md-4">
+                      <button type="button" id="mgExportDaily" class="btn btn-success w-100">Xuất báo cáo ngày</button>
+                    </div>
+                    <div class="col-md-3">
+                      <button type="button" id="mgExportExcel" class="btn btn-outline-primary w-100">Xuất Excel</button>
+                    </div>
+                  </div>
+                </div>
+              </div>
+
+              <div class="card">
+                <div class="card-header"><h4 class="card-title mb-0">Đồng bộ &amp; Khôi phục dữ liệu</h4></div>
+                <div class="card-body d-flex flex-wrap align-items-center justify-content-between gap-3">
+                  <button type="button" id="resetStorageBtn" class="btn btn-outline-danger">Khôi phục dữ liệu mặc định</button>
+                </div>
+              </div>
+            </div>
+          </div>
+        </section>
+
+        <!-- TAB 6: USER GUIDE -->
+        <section id="tab-guide" class="tab-content hidden">
+          <div class="card mb-4">
+            <div class="card-body d-flex flex-wrap align-items-center justify-content-between gap-3">
+              <div>
+                <h4 class="card-title mb-1">Hướng dẫn sử dụng Bảng điều khiển OPPO Bạc Liêu</h4>
+                <p class="mb-0 small text-muted">Quy trình thao tác hàng ngày: tải dữ liệu Center SO / GCSM SO, theo dõi KPI, đối soát đơn hàng và xuất báo cáo.</p>
+              </div>
+              <span class="badge bg-primary-subtle text-primary px-3 py-2 rounded-pill">Bản quyền • Oppo Bạc Liêu</span>
+            </div>
+          </div>
+
+          <div class="row g-4 mb-4">
+            <div class="col-lg-6">
+              <div class="card h-100">
+                <div class="card-header">
+                  <h4 class="card-title mb-0 d-flex align-items-center gap-2">
+                    <i data-lucide="layout-grid" class="w-5 h-5 text-primary"></i> 1. Chức năng các tab chính
+                  </h4>
+                </div>
+                <div class="card-body">
+                  <ul class="list-group list-group-flush small">
+                    <li class="list-group-item px-0">
+                      <strong>Tổng quan điều hành:</strong> Xem 3 thẻ KPI chủ chốt (Tổng điểm, Điểm bán điện thoại, Doanh thu ghi nhận), 4 biểu đồ xu hướng nhanh, tiến độ từng nhóm hàng, cảnh báo quản lý và tồn kho trên 60 ngày.
+                    </li>
+                    <li class="list-group-item px-0">
+                      <strong>Phân tích bán hàng:</strong> Lọc theo khoảng ngày và nhân viên để xem điểm Center/GCSM theo từng nhân viên, sản phẩm bán chạy, đánh giá hiệu suất và dịch vụ GCSM.
+                    </li>
+                    <li class="list-group-item px-0">
+                      <strong>Đối soát đơn hàng:</strong> Tra cứu chi tiết từng giao dịch từ cả hai nguồn Center SO và GCSM SO theo nguồn đơn, nhóm hàng hoặc ô tìm kiếm nhanh.
+                    </li>
+                    <li class="list-group-item px-0">
+                      <strong>Tiện ích khuyến mãi:</strong> Tra cứu nhanh chương trình khuyến mãi Tổng hợp T12 và Điện thoại T12, lọc theo nhóm sản phẩm và điều kiện ưu đãi mua kèm.
+                    </li>
+                    <li class="list-group-item px-0">
+                      <strong>Quản lý dữ liệu:</strong> Tải lên file báo cáo mới, điều chỉnh chỉ tiêu tháng, xuất báo cáo ngày (Zalo) / Excel và khôi phục dữ liệu mặc định.
+                    </li>
+                  </ul>
+                </div>
+              </div>
+            </div>
+
+            <div class="col-lg-6">
+              <div class="card h-100">
+                <div class="card-header">
+                  <h4 class="card-title mb-0 d-flex align-items-center gap-2">
+                    <i data-lucide="upload-cloud" class="w-5 h-5 text-success"></i> 2. Quy tắc tải lên Center SO &amp; GCSM SO
+                  </h4>
+                </div>
+                <div class="card-body small">
+                  <div class="alert alert-primary py-2 mb-3">
+                    Hai nguồn dữ liệu hoạt động độc lập: tải file <strong>Center SO</strong> chỉ thay thế dữ liệu Center SO, tải file <strong>GCSM SO</strong> chỉ thay thế dữ liệu GCSM SO (không ghi đè chéo nhau).
+                  </div>
+                  <ol class="ps-3 mb-3 space-y-2">
+                    <li>Bấm nút <strong>Center SO</strong> hoặc <strong>GCSM SO</strong> trên thanh trên cùng (hoặc vào tab <em>Quản lý dữ liệu</em>).</li>
+                    <li>Chọn đúng file Excel (<code>.xlsx</code>, <code>.xls</code>) hoặc <code>.csv</code> tương ứng.</li>
+                    <li><strong>Quy tắc lọc tự động:</strong>
+                      <ul class="mt-1 ps-3">
+                        <li><strong>Center SO:</strong> Chỉ tính đơn xuất bán có trạng thái <em>Hiệu lực</em>.</li>
+                        <li><strong>GCSM SO:</strong> Chỉ tính đơn trạng thái <em>Completed</em> (Hoàn tất) và tự động chấm điểm theo bảng <code>Rule.csv</code>.</li>
+                      </ul>
+                    </li>
+                    <li>Dữ liệu mới được lưu vào trình duyệt và tự động đồng bộ lên máy chủ dùng chung (Supabase) cho các thiết bị khác.</li>
+                  </ol>
+                </div>
+              </div>
+            </div>
+
+            <div class="col-lg-6">
+              <div class="card h-100">
+                <div class="card-header">
+                  <h4 class="card-title mb-0 d-flex align-items-center gap-2">
+                    <i data-lucide="sliders" class="w-5 h-5 text-warning"></i> 3. Chỉ tiêu tháng, Bộ lọc &amp; Xuất báo cáo
+                  </h4>
+                </div>
+                <div class="card-body small">
+                  <ul class="list-group list-group-flush">
+                    <li class="list-group-item px-0">
+                      <strong>Chỉnh chỉ tiêu tháng:</strong> Vào tab <em>Quản lý dữ liệu</em> → chọn tháng → nhập điểm chỉ tiêu cho từng nhóm hàng → bấm <strong>Lưu chỉ tiêu</strong>. Bấm <strong>Khôi phục gốc</strong> nếu muốn hoàn tác.
+                    </li>
+                    <li class="list-group-item px-0">
+                      <strong>Lưu ý khi lọc nhân viên:</strong> Ở tab <em>Phân tích bán hàng</em>, khi chọn lọc 1 nhân viên thì các bảng chi tiết nhân viên/sản phẩm sẽ lọc theo người đó, nhưng <strong>KPI tổng của cửa hàng vẫn giữ nguyên</strong> để tránh nhầm lẫn.
+                    </li>
+                    <li class="list-group-item px-0">
+                      <strong>Xuất báo cáo ngày (Zalo) &amp; Excel:</strong> Chọn ngày ở mục <em>Xuất báo cáo</em> trong tab <em>Quản lý dữ liệu</em>, sau đó bấm <strong>Xuất báo cáo ngày</strong> để tạo mẫu báo cáo nhanh gửi Zalo hoặc <strong>Xuất Excel</strong> để tải file tổng hợp.
+                    </li>
+                  </ul>
+                </div>
+              </div>
+            </div>
+
+            <div class="col-lg-6">
+              <div class="card h-100">
+                <div class="card-header">
+                  <h4 class="card-title mb-0 d-flex align-items-center gap-2">
+                    <i data-lucide="user-check" class="w-5 h-5 text-info"></i> 4. Thanh công cụ góc phải &amp; Giao diện
+                  </h4>
+                </div>
+                <div class="card-body small">
+                  <ul class="list-group list-group-flush">
+                    <li class="list-group-item px-0">
+                      <strong>Tìm kiếm nhanh:</strong> Nhập mã đơn, tên sản phẩm hoặc tên nhân viên vào ô tìm kiếm trên thanh đầu trang để chuyển thẳng sang bảng <em>Đối soát đơn hàng</em>.
+                    </li>
+                    <li class="list-group-item px-0">
+                      <strong>Chọn ngôn ngữ (VI / EN / ZH):</strong> Bấm nút quả cầu góc phải để chuyển đổi giao diện giữa Tiếng Việt, Tiếng Anh và Tiếng Trung (mặc định khi tải trang luôn là Tiếng Việt).
+                    </li>
+                    <li class="list-group-item px-0">
+                      <strong>Chế độ đăng nhập &amp; Hồ sơ người dùng:</strong> Bấm nút <em>Chế độ</em> bên trái avatar tròn để đổi tên hiển thị và vai trò (Quản lý, Bán hàng, Dịch vụ, Khách), hoặc bấm vào avatar tròn để xem hồ sơ và đăng xuất.
+                    </li>
+                    <li class="list-group-item px-0">
+                      <strong>Tùy chỉnh giao diện Hope UI:</strong> Bấm nút bánh răng màu cam ở cạnh phải màn hình để chuyển chế độ Sáng/Tối và đổi màu chủ đạo.
+                    </li>
+                  </ul>
+                </div>
+              </div>
+            </div>
+          </div>
+        </section>
+      </div>
+
+      <!-- Footer Start -->
+      <footer class="footer">
+        <div class="footer-body">
+          <ul class="left-panel list-inline mb-0 p-0">
+            <li class="list-inline-item">OPPO Experience &amp; Service Store Bạc Liêu</li>
+          </ul>
+          <div class="right-panel">
+            ©<script>document.write(new Date().getFullYear())</script> Bảng điều khiển OPPO Bạc Liêu • Dịch vụ &amp; Bán hàng
+          </div>
+        </div>
+      </footer>
+      <!-- Footer End -->
+    </main>
+
+    <!-- Settings Offcanvas Button -->
+    <a class="btn btn-fixed-end btn-warning btn-icon btn-setting" data-bs-toggle="offcanvas" data-bs-target="#offcanvasExample" role="button" aria-controls="offcanvasExample">
+      <svg width="24" viewBox="0 0 24 24" class="animated-rotate icon-24" fill="none" xmlns="http://www.w3.org/2000/svg">
+        <path fill-rule="evenodd" clip-rule="evenodd" d="M20.8064 7.62361L20.184 6.54352C19.6574 5.6296 18.4905 5.31432 17.5753 5.83872C17.1397 6.09534 16.6198 6.16815 16.1305 6.04109C15.6411 5.91402 15.2224 5.59752 14.9666 5.16137C14.8021 4.88415 14.7137 4.56839 14.7103 4.24604C14.7251 3.72922 14.5302 3.2284 14.1698 2.85767C13.8094 2.48694 13.3143 2.27786 12.7973 2.27808H11.5433C11.0367 2.27807 10.5511 2.47991 10.1938 2.83895C9.83644 3.19798 9.63693 3.68459 9.63937 4.19112C9.62435 5.23693 8.77224 6.07681 7.72632 6.0767C7.40397 6.07336 7.08821 5.98494 6.81099 5.82041C5.89582 5.29601 4.72887 5.61129 4.20229 6.52522L3.5341 7.62361C3.00817 8.53639 3.31916 9.70261 4.22975 10.2323C4.82166 10.574 5.18629 11.2056 5.18629 11.8891C5.18629 12.5725 4.82166 13.2041 4.22975 13.5458C3.32031 14.0719 3.00898 15.2353 3.5341 16.1454L4.16568 17.2346C4.4124 17.6798 4.82636 18.0083 5.31595 18.1474C5.80554 18.2866 6.3304 18.2249 6.77438 17.976C7.21084 17.7213 7.73094 17.6516 8.2191 17.7822C8.70725 17.9128 9.12299 18.233 9.37392 18.6717C9.53845 18.9489 9.62686 19.2646 9.63021 19.587C9.63021 20.6435 10.4867 21.5 11.5433 21.5H12.7973C13.8502 21.5001 14.7053 20.6491 14.7103 19.5962C14.7079 19.088 14.9086 18.6 15.2679 18.2407C15.6272 17.8814 16.1152 17.6807 16.6233 17.6831C16.9449 17.6917 17.2594 17.7798 17.5387 17.9394C18.4515 18.4653 19.6177 18.1544 20.1474 17.2438L20.8064 16.1454C21.0615 15.7075 21.1315 15.186 21.001 14.6964C20.8704 14.2067 20.55 13.7894 20.1108 13.5367C19.6715 13.284 19.3511 12.8666 19.2206 12.3769C19.09 11.8873 19.16 11.3658 19.4151 10.928C19.581 10.6383 19.8211 10.3982 20.1108 10.2323C21.0159 9.70289 21.3262 8.54349 20.8064 7.63277V7.62361Z" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"></path>
+        <circle cx="12.1747" cy="11.8891" r="2.63616" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"></circle>
+      </svg>
+    </a>
+
+    <!-- Offcanvas Settings -->
+    <div class="offcanvas offcanvas-end" tabindex="-1" id="offcanvasExample" data-bs-scroll="true" data-bs-backdrop="true" aria-labelledby="offcanvasExampleLabel">
+      <div class="offcanvas-header">
+        <h3 class="offcanvas-title me-3" id="offcanvasExampleLabel">Cài đặt giao diện</h3>
+        <button type="button" class="btn-close text-reset" data-bs-dismiss="offcanvas" aria-label="Close"></button>
+      </div>
+      <div class="offcanvas-body data-scrollbar">
+        <div class="row">
+          <div class="col-lg-12">
+            <h5 class="mb-3" data-i18n="settings_color_mode">Chế độ màu</h5>
+            <div class="d-grid gap-3 grid-cols-3 mb-4">
+              <div class="btn btn-border" data-setting="color-mode" data-name="color" data-value="auto"><span class="ms-1" data-i18n="mode_auto">Tự động</span></div>
+              <div class="btn btn-border" data-setting="color-mode" data-name="color" data-value="dark"><span class="ms-1" data-i18n="mode_dark">Tối</span></div>
+              <div class="btn btn-border active" data-setting="color-mode" data-name="color" data-value="light"><span class="ms-1" data-i18n="mode_light">Sáng</span></div>
+            </div>
+            <hr class="hr-horizontal">
+            <h5 class="mt-4 mb-3" data-i18n="settings_theme_color">Màu chủ đạo</h5>
+            <div class="grid-cols-5 mb-4 d-grid gap-x-2">
+              <div class="btn btn-border bg-transparent" data-value="theme-color-default" data-info="#001F4D" data-setting="color-mode1" data-name="color" data-i18n="color_default">Mặc định</div>
+              <div class="btn btn-border bg-transparent" data-value="theme-color-blue" data-info="#573BFF" data-setting="color-mode1" data-name="color" data-i18n="color_blue">Xanh</div>
+              <div class="btn btn-border bg-transparent" data-value="theme-color-gray" data-info="#FD8D00" data-setting="color-mode1" data-name="color" data-i18n="color_gray">Xám</div>
+              <div class="btn btn-border bg-transparent" data-value="theme-color-red" data-info="#366AF0" data-setting="color-mode1" data-name="color" data-i18n="color_red">Đỏ</div>
+              <div class="btn btn-border bg-transparent" data-value="theme-color-pink" data-info="#25C799" data-setting="color-mode1" data-name="color" data-i18n="color_pink">Hồng</div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Login Mode Modal -->
+    <div class="modal fade" id="loginModal" tabindex="-1" aria-labelledby="loginModalLabel" aria-hidden="true">
+      <div class="modal-dialog modal-dialog-centered">
+        <div class="modal-content">
+          <div class="modal-header">
+            <h5 class="modal-title" id="loginModalLabel">Đăng nhập / Chọn chế độ người dùng</h5>
+            <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+          </div>
+          <form id="loginForm">
+            <div class="modal-body">
+              <div class="mb-3">
+                <label class="form-label fw-semibold small">Tên hiển thị</label>
+                <input type="text" id="loginNameInput" class="form-control" placeholder="VD: Nguyễn Văn A" required>
+              </div>
+              <div class="mb-3">
+                <label class="form-label fw-semibold small">Chế độ / Vai trò</label>
+                <select id="loginRoleSelect" class="form-select">
+                  <option value="Quản trị KPI & Dịch vụ|Quản lý">Quản lý cửa hàng (Quản trị viên)</option>
+                  <option value="Nhân viên bán hàng Center SO|Bán hàng">Nhân viên bán hàng (Center SO)</option>
+                  <option value="Kỹ thuật viên dịch vụ GCSM|Dịch vụ">Kỹ thuật viên dịch vụ (GCSM)</option>
+                  <option value="Chế độ xem báo cáo|Khách">Khách (Chỉ xem)</option>
+                </select>
+              </div>
+            </div>
+            <div class="modal-footer">
+              <button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">Đóng</button>
+              <button type="submit" class="btn btn-primary">Xác nhận đăng nhập</button>
+            </div>
+          </form>
+        </div>
+      </div>
+    </div>
+
+    <!-- User Profile Modal -->
+    <div class="modal fade" id="profileModal" tabindex="-1" aria-labelledby="profileModalLabel" aria-hidden="true">
+      <div class="modal-dialog modal-dialog-centered">
+        <div class="modal-content">
+          <div class="modal-header">
+            <h5 class="modal-title" id="profileModalLabel">Hồ sơ người dùng</h5>
+            <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+          </div>
+          <div class="modal-body">
+            <div class="d-flex align-items-center gap-3 mb-4">
+              <img src="./assets/images/avatars/01.png" alt="User-Profile" class="img-fluid avatar avatar-60 avatar-rounded">
+              <div>
+                <h5 class="mb-0" id="profileModalName">Quản lý Bạc Liêu</h5>
+                <div class="text-muted small" id="profileModalRole">Quản trị KPI &amp; Dịch vụ</div>
+                <span class="badge bg-primary-subtle text-primary mt-1" id="profileModalMode">Chế độ: Quản lý</span>
+              </div>
+            </div>
+            <ul class="list-group list-group-flush small">
+              <li class="list-group-item d-flex justify-content-between px-0">
+                <span class="text-muted">Cửa hàng</span>
+                <span class="fw-semibold">OPPO Service Store Bạc Liêu</span>
+              </li>
+              <li class="list-group-item d-flex justify-content-between px-0">
+                <span class="text-muted">Trạng thái phiên</span>
+                <span class="fw-semibold text-success" id="profileModalStatus">Đang hoạt động</span>
+              </li>
+            </ul>
+          </div>
+          <div class="modal-footer">
+            <button type="button" class="btn btn-outline-primary" data-bs-dismiss="modal" data-bs-toggle="modal" data-bs-target="#loginModal">Đổi tài khoản</button>
+            <button type="button" class="btn btn-primary" data-bs-dismiss="modal">Đóng</button>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Hope UI Scripts -->
+    <script src="./assets/js/core/libs.min.js"></script>
+    <script src="./assets/js/core/external.min.js"></script>
+    <script src="./assets/js/plugins/setting.js"></script>
+    <script src="./assets/vendor/aos/dist/aos.js"></script>
+    <script src="./assets/js/hope-ui.js" defer></script>
+
+    <!-- OPPO Services Data & Logic -->
+    <script src="./data/default-data.js"></script>
+    <script src="./oppo-assets/app.js"></script>
+    <script src="./oppo-assets/management.js"></script>
+    <script src="./oppo-assets/supabase-sync.js"></script>
+    <script src="./data/promotions-t12.js"></script>
+    <script src="./data/promotions-phone-t12.js"></script>
+    <script src="./oppo-assets/phone-promotions.js"></script>
+    <script src="./oppo-assets/promotions.js"></script>
+
+    <script>
+      function activateOppoTab(tabId) {
+        const btn = document.querySelector('.tab-btn[data-tab="' + tabId + '"]');
+        if (btn) btn.click();
+        document.querySelectorAll('[data-sidebar-tab]').forEach((el) => {
+          el.classList.toggle('active', el.getAttribute('data-sidebar-tab') === tabId);
+        });
+      }
+
+      document.addEventListener('DOMContentLoaded', () => {
+        document.querySelectorAll('.tab-btn').forEach((btn) => {
+          btn.addEventListener('click', () => {
+            const tabId = btn.getAttribute('data-tab');
+            document.querySelectorAll('[data-sidebar-tab]').forEach((el) => {
+              el.classList.toggle('active', el.getAttribute('data-sidebar-tab') === tabId);
+            });
+          });
+        });
+
+        const globalSearch = document.getElementById('globalQuickSearch');
+        const txSearch = document.getElementById('txSearchInput');
+        if (globalSearch && txSearch) {
+          globalSearch.addEventListener('input', () => {
+            txSearch.value = globalSearch.value;
+            activateOppoTab('sync');
+            txSearch.dispatchEvent(new Event('input'));
+          });
+        }
+
+        // Login & User Profile State
+        const USER_PROFILE_KEY = 'oppo_baclieu_user_profile_v1';
+        const defaultProfile = {
+          name: 'Quản lý Bạc Liêu',
+          role: 'Quản trị KPI & Dịch vụ',
+          mode: 'Quản lý',
+          loggedIn: true
+        };
+
+        function loadUserProfile() {
+          try {
+            const raw = localStorage.getItem(USER_PROFILE_KEY);
+            if (raw) return { ...defaultProfile, ...JSON.parse(raw) };
+          } catch (e) {}
+          return { ...defaultProfile };
+        }
+
+        function applyUserProfile(profile) {
+          const nameEl = document.getElementById('navUserName');
+          const roleEl = document.getElementById('navUserRole');
+          const modeLabel = document.getElementById('loginModeLabel');
+          const pName = document.getElementById('profileModalName');
+          const pRole = document.getElementById('profileModalRole');
+          const pMode = document.getElementById('profileModalMode');
+          const pStatus = document.getElementById('profileModalStatus');
+          const nameInput = document.getElementById('loginNameInput');
+
+          if (nameEl) nameEl.textContent = profile.name;
+          if (roleEl) roleEl.textContent = profile.role;
+          if (modeLabel) modeLabel.textContent = profile.loggedIn ? ('Chế độ: ' + profile.mode) : 'Đăng nhập';
+          if (pName) pName.textContent = profile.name;
+          if (pRole) pRole.textContent = profile.role;
+          if (pMode) pMode.textContent = profile.loggedIn ? ('Chế độ: ' + profile.mode) : 'Chưa đăng nhập';
+          if (pStatus) {
+            pStatus.textContent = profile.loggedIn ? 'Đã đăng nhập' : 'Chế độ khách';
+            pStatus.className = 'fw-semibold ' + (profile.loggedIn ? 'text-success' : 'text-warning');
+          }
+          if (nameInput && profile.loggedIn) nameInput.value = profile.name;
+        }
+
+        let currentProfile = loadUserProfile();
+        applyUserProfile(currentProfile);
+
+        const loginForm = document.getElementById('loginForm');
+        if (loginForm) {
+          loginForm.addEventListener('submit', (e) => {
+            e.preventDefault();
+            const name = (document.getElementById('loginNameInput')?.value || '').trim() || 'Quản lý Bạc Liêu';
+            const roleRaw = document.getElementById('loginRoleSelect')?.value || 'Quản trị KPI & Dịch vụ|Quản lý';
+            const [role, mode] = roleRaw.split('|');
+            currentProfile = { name, role, mode, loggedIn: true };
+            try { localStorage.setItem(USER_PROFILE_KEY, JSON.stringify(currentProfile)); } catch (err) {}
+            applyUserProfile(currentProfile);
+            const modalEl = document.getElementById('loginModal');
+            if (modalEl && window.bootstrap) {
+              const inst = window.bootstrap.Modal.getInstance(modalEl) || new window.bootstrap.Modal(modalEl);
+              inst.hide();
+            }
+            if (typeof window.showToast === 'function') {
+              window.showToast('Đã đăng nhập: ' + name + ' (' + mode + ')');
+            }
+          });
+        }
+
+        const logoutBtn = document.getElementById('logoutBtn');
+        if (logoutBtn) {
+          logoutBtn.addEventListener('click', (e) => {
+            e.preventDefault();
+            currentProfile = { name: 'Khách Bạc Liêu', role: 'Chế độ xem báo cáo', mode: 'Khách', loggedIn: false };
+            try { localStorage.setItem(USER_PROFILE_KEY, JSON.stringify(currentProfile)); } catch (err) {}
+            applyUserProfile(currentProfile);
+            if (typeof window.showToast === 'function') {
+              window.showToast('Đã đăng xuất về chế độ Khách.', 'info');
+            }
+          });
+        }
+
+        // Language Switcher (VI / EN / ZH)
+        const LANG_KEY = 'oppo_baclieu_lang_v1';
+        const I18N = {
+          vi: {
+            tab_overview: 'Tổng quan điều hành',
+            tab_analysis: 'Phân tích bán hàng',
+            tab_sync: 'Đối soát đơn hàng',
+            tab_promotion: 'Tiện ích khuyến mãi',
+            tab_management: 'Quản lý dữ liệu',
+            tab_guide: 'Hướng dẫn sử dụng',
+            nav_quick_actions: 'Thao tác nhanh',
+            nav_upload_center: 'Tải lên Center SO',
+            nav_upload_gcsm: 'Tải lên GCSM SO',
+            search_placeholder: 'Tìm nhanh đơn hàng, sản phẩm, nhân viên...',
+            menu_profile: 'Hồ sơ người dùng',
+            menu_login_mode: 'Chế độ đăng nhập',
+            menu_settings: 'Cài đặt giao diện',
+            menu_logout: 'Đăng xuất',
+            banner_subtitle: 'Quản lý bán hàng, KPI dịch vụ GCSM, tồn kho & đối soát đơn hàng Bạc Liêu.',
+            meta_file: 'Tệp tin',
+            meta_updated: 'Cập nhật',
+            meta_tx: 'Giao dịch',
+            spark_total: 'Xu hướng Tổng điểm',
+            spark_rev: 'Xu hướng Doanh thu',
+            spark_center: 'Đơn Center SO',
+            spark_gcsm: 'Đơn Dịch vụ GCSM',
+            card_kpi_progress: 'Tiến độ KPI theo nhóm hàng',
+            card_bar: 'Chỉ tiêu vs Thực đạt',
+            card_donut: 'Cơ cấu điểm',
+            card_trend: 'Xu hướng theo ngày',
+            card_top_products: 'Sản phẩm bán chạy',
+            card_kpi_table: 'Bảng tổng hợp KPI nhóm hàng',
+            card_alerts: 'Cảnh báo quản lý',
+            card_inventory: 'Tồn kho (>60 ngày)',
+            card_insights: 'Nhận xét & kế hoạch điều hành',
+            col_target: 'Chỉ tiêu',
+            col_actual: 'Thực đạt',
+            col_missing: 'Còn thiếu',
+            col_rate: 'Tỉ lệ',
+            col_status: 'Trạng thái',
+            card_target_edit: 'Điều chỉnh chỉ tiêu theo tháng',
+            lbl_select_month: 'Chọn tháng',
+            btn_save_target: 'Lưu chỉ tiêu',
+            btn_reset_target: 'Khôi phục gốc',
+            card_upload_src: 'Tải lên dữ liệu nguồn (Center SO & GCSM SO)',
+            settings_color_mode: 'Chế độ màu',
+            mode_auto: 'Tự động',
+            mode_dark: 'Tối',
+            mode_light: 'Sáng',
+            settings_theme_color: 'Màu chủ đạo',
+            color_default: 'Mặc định',
+            color_blue: 'Xanh',
+            color_gray: 'Xám',
+            color_red: 'Đỏ',
+            color_pink: 'Hồng'
+          },
+          en: {
+            tab_overview: 'Executive Overview',
+            tab_analysis: 'Sales Analytics',
+            tab_sync: 'Order Reconciliation',
+            tab_promotion: 'Promotions',
+            tab_management: 'Data Management',
+            tab_guide: 'User Guide',
+            nav_quick_actions: 'Quick Actions',
+            search_placeholder: 'Quick search orders, products, staff...',
+            menu_profile: 'User Profile',
+            menu_login_mode: 'Login Mode',
+            menu_settings: 'Theme Settings',
+            menu_logout: 'Logout',
+            banner_subtitle: 'Sales KPI, GCSM service operations, inventory & order reconciliation for Bac Lieu.',
+            meta_file: 'File',
+            meta_updated: 'Updated',
+            meta_tx: 'Transactions',
+            spark_total: 'Total Score Trend',
+            spark_rev: 'Revenue Trend',
+            spark_center: 'Center SO Orders',
+            spark_gcsm: 'GCSM Service Orders',
+            card_kpi_progress: 'KPI Progress by Category',
+            card_bar: 'Target vs Actual',
+            card_donut: 'Score Breakdown',
+            card_trend: 'Daily Trend',
+            card_top_products: 'Top Products',
+            card_kpi_table: 'Category KPI Summary',
+            card_alerts: 'Management Alerts',
+            card_inventory: 'Inventory (>60 days)',
+            card_insights: 'Insights & Action Plan'
+          },
+          zh: {
+            tab_overview: '运营总览',
+            tab_analysis: '销售分析',
+            tab_sync: '订单对账',
+            tab_promotion: '促销工具',
+            tab_management: '数据管理',
+            tab_guide: '使用指南',
+            nav_quick_actions: '快捷操作',
+            search_placeholder: '快速搜索订单、产品、员工...',
+            menu_profile: '个人资料',
+            menu_login_mode: '登录模式',
+            menu_settings: '界面设置',
+            menu_logout: '退出登录',
+            banner_subtitle: '薄寮 OPPO 销售 KPI、GCSM 售后服务、库存与订单对账管理。',
+            meta_file: '文件',
+            meta_updated: '更新时间',
+            meta_tx: '交易笔数',
+            spark_total: '总积分趋势',
+            spark_rev: '营业额趋势',
+            spark_center: 'Center SO 订单',
+            spark_gcsm: 'GCSM 服务订单',
+            card_kpi_progress: '各品类 KPI 进度',
+            card_bar: '目标 vs 实际达成',
+            card_donut: '积分构成',
+            card_trend: '每日趋势',
+            card_top_products: '热销产品',
+            card_kpi_table: '品类 KPI 汇总表',
+            card_alerts: '管理预警',
+            card_inventory: '库龄 (>60天)',
+            card_insights: '分析总结与行动计划'
+          }
+        };
+
+        window.setOppoLanguage = function(lang) {
+          const code = I18N[lang] ? lang : 'vi';
+          try {
+            sessionStorage.setItem(LANG_KEY, code);
+            localStorage.removeItem(LANG_KEY);
+          } catch (e) {}
+          const dict = I18N[code];
+          document.documentElement.lang = code;
+          document.querySelectorAll('[data-i18n]').forEach((el) => {
+            const key = el.getAttribute('data-i18n');
+            if (dict[key]) el.textContent = dict[key];
+          });
+          document.querySelectorAll('[data-i18n-placeholder]').forEach((el) => {
+            const key = el.getAttribute('data-i18n-placeholder');
+            if (dict[key]) el.setAttribute('placeholder', dict[key]);
+          });
+          const badge = document.getElementById('currentLangBadge');
+          if (badge) badge.textContent = code === 'zh' ? '中文' : code.toUpperCase();
+          if (typeof window.renderHeroCards === 'function') window.renderHeroCards();
+          if (typeof window.renderCharts === 'function') window.renderCharts();
+          if (typeof lucide !== 'undefined') lucide.createIcons();
+        };
+
+        document.querySelectorAll('.lang-option').forEach((item) => {
+          item.addEventListener('click', (e) => {
+            e.preventDefault();
+            window.setOppoLanguage(item.getAttribute('data-lang'));
+          });
+        });
+
+        try { localStorage.removeItem(LANG_KEY); } catch (e) {}
+        window.setOppoLanguage('vi');
+      });
+    </script>
+  </body>
+</html>
