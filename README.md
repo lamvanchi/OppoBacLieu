@@ -68,7 +68,7 @@ oppo-services-dashboard/
 Mở thư mục dự án bằng một HTTP server tĩnh (tránh mở trực tiếp qua `file://` để `fetch()` đọc được các file `.csv`), ví dụ bằng PowerShell, Python hoặc VS Code Live Server, sau đó truy cập:
 
 ```text
-http://localhost:8765/
+https://lamvanchi.github.io/OppoBacLieu/
 ```
 
 ---
